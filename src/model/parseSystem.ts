@@ -3,7 +3,7 @@ import { systemSchema, type System, type SystemInput } from './schema';
 /**
  * Parses a system and checks what the schema can't: that every id it refers
  * to exists, and that each journey's hops connect. Throws with every problem
- * listed, so a broken system fails the tests with a clear message.
+ * listed, so a broken system fails the build with a clear message.
  */
 export function parseSystem(input: SystemInput): System {
 	const system = systemSchema.parse(input);

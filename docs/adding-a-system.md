@@ -112,8 +112,8 @@ Each journey's lesson ends on a scenario: the one named by the journey's `scenar
 
 ## 5. Register it and check it
 
-Add it to `systems` in `src/systems/index.ts`.
+Add it to `sources` in `src/systems/sources.ts`, under its id: each system is a download of its own, fetched when it's opened. The home page shows it from the catalog, which the build works out from that list.
 
 On the home page, a system takes its colour from `systemColor` in `src/ui/palette.ts`. Add one there, or it gets a spare. Its card shows a small live drawing of its diagram until it has a poster: draw one in `src/ui/posters.tsx` and add it to `POSTERS` ([design](design.md#the-front-page)).
 
-`parseSystem` runs when the app loads, and lists every problem at once: a hop to a component that doesn't exist, a hop from somewhere the journey hasn't reached, a cache without a hit rate. Then tune capacities until the scenarios tell the story you want: open Explore freely on each one, and the panel beside the diagram says what's failing and why. The normal scenario should run without failures.
+`parseSystem` runs when the site is built and when the dev server first serves a page (a broken system stops the build, or shows an error over the page), and lists every problem at once: a hop to a component that doesn't exist, a hop from somewhere the journey hasn't reached, a cache without a hit rate. Then tune capacities until the scenarios tell the story you want: open Explore freely on each one, and the panel beside the diagram says what's failing and why. The normal scenario should run without failures.

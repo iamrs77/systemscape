@@ -55,8 +55,8 @@ A part of the page that wears a colour sets it as the CSS variable `--tc`, in a 
 
 ## The top bar and the logo
 
-- **The mark** is a tile shaded indigo to fuchsia to orange, with a white S-shaped path joining two dots: a request winding through a system, like the path on the front page. It's `Logo` in `src/ui/TopBar.tsx`, and the same drawing is `public/favicon.svg`.
-- **The bar** (`.app-bar`) stays at the top of the page as you scroll. It's frosted, with a thin strip of colour along its top edge.
+- **The mark** is a tile shaded indigo to fuchsia to orange, with a white S-shaped path joining two dots: a request winding through a system, like the path on the front page. It's `Logo` in `src/ui/brand.tsx`, and the same drawing is `public/favicon.svg`.
+- **The bar** (`.app-bar`) stays at the top of the page as you scroll. It's frosted, with no colour of its own, so the page below it carries the colour.
   - **On the front page** it has the wordmark, links that scroll to the fundamentals and the systems, and a Source button. The links are buttons, because the URL's hash is the router.
   - **Inside a system** it has the wordmark and a picker for the system, which shows each system's colour as a dot.
 

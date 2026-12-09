@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Diagram } from '@/diagram/Diagram';
 import { resultWithOnly, withOnly } from '@/diagram/layout';
 import { annotate, namesOf } from '@/learn/glossary';
@@ -6,6 +6,7 @@ import { lessonsOf, stepResult, type LessonStep, type Tone } from '@/learn/lesso
 import type { System } from '@/model/schema';
 import type { SimResult } from '@/sim/engine';
 import { formatMs } from '@/sim/format';
+import { useProgress } from '@/progress';
 import { exploreHref, lessonHref, replaceRoute } from '@/route';
 import { useApp, useSystem } from '@/store';
 import { kindLabel } from '@/theme';
@@ -49,7 +50,7 @@ export function LessonView({ lessonId, step: asked }: { lessonId: string; step: 
 	const selected = useApp((s) => s.selected);
 	const select = useApp((s) => s.select);
 	const paused = useApp((s) => s.paused);
-	const markLearned = useApp((s) => s.markLearned);
+	const markLearned = useProgress((s) => s.markLearned);
 
 	// the diagram runs an ordinary day, the step's scenario, or (in a course) its own conditions
 	const result = current.result ?? stepResult(system, current.presetId);
@@ -61,10 +62,15 @@ export function LessonView({ lessonId, step: asked }: { lessonId: string; step: 
 	const go = (to: number) => replaceRoute(lessonHref(system.id, lesson.id, to));
 	const nextHref = nextLesson ? lessonHref(system.id, nextLesson.id) : exploreHref(system.id);
 
-	// reaching the last step finishes the lesson
+	// reaching the last step finishes the lesson, by going through the lesson: a link
+	// straight to its last step (shared, or from the course list) doesn't count
+	// the step it opened on, until you move: then null
+	const [openedAt, setOpenedAt] = useState<number | null>(step);
+	if (openedAt !== null && step !== openedAt) setOpenedAt(null);
+	const reached = last && (openedAt === null || lesson.steps.length === 1);
 	useEffect(() => {
-		if (last) markLearned(lesson.id);
-	}, [last, lesson.id, markLearned]);
+		if (reached) markLearned(system.id, lesson.id);
+	}, [reached, system.id, lesson.id, markLearned]);
 
 	// each step starts with nothing selected
 	useEffect(() => {

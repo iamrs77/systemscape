@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { lessonsOf } from '@/learn/lessons';
+import { useProgress } from '@/progress';
 import { exploreHref, lessonHref, type Mode } from '@/route';
 import { startingJourney, useApp, useSystem } from '@/store';
 import { cx } from './cx';
@@ -9,7 +10,7 @@ import { CheckIcon, ChevronIcon, CompassIcon } from './icons';
 export function CourseNav({ mode }: { mode: Mode }) {
 	const system = useSystem();
 	const lessons = lessonsOf(system);
-	const learned = useApp((s) => s.learned);
+	const learned = useProgress((s) => s.learned);
 	const setUp = useApp((s) => s.setUp);
 	const [open, setOpen] = useState(false);
 
@@ -121,15 +122,15 @@ export function CourseNav({ mode }: { mode: Mode }) {
 				<p className="mt-2 text-[11px] text-slate-500">
 					A lesson gets a tick when you reach its last step.
 				</p>
-				{done > 0 && <ResetProgress />}
+				{done > 0 && <ResetProgress systemId={system.id} />}
 			</div>
 		</nav>
 	);
 }
 
-/** Clears the ticks, after asking: there's no undo. */
-function ResetProgress() {
-	const reset = useApp((s) => s.resetProgress);
+/** Clears the system's ticks, after asking: there's no undo. */
+function ResetProgress({ systemId }: { systemId: string }) {
+	const reset = useProgress((s) => s.resetProgress);
 	const [asking, setAsking] = useState(false);
 	if (!asking) {
 		return (
@@ -148,7 +149,7 @@ function ResetProgress() {
 			<button
 				type="button"
 				onClick={() => {
-					reset();
+					reset(systemId);
 					setAsking(false);
 				}}
 				className="font-semibold text-red-700 hover:underline"

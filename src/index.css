@@ -57,7 +57,7 @@ body {
 	}
 }
 
-/* the bar along the top: frosted, with a thin strip of colour */
+/* the bar along the top: frosted */
 .app-bar {
 	position: sticky;
 	top: 0;
@@ -65,14 +65,6 @@ body {
 	background: rgb(255 255 255 / 0.75);
 	backdrop-filter: blur(12px) saturate(1.4);
 	border-bottom: 1px solid rgb(226 232 240 / 0.8);
-}
-
-.app-bar::before {
-	content: '';
-	position: absolute;
-	inset: 0 0 auto;
-	height: 3px;
-	background: linear-gradient(90deg, #4f46e5, #c026d3, #f97316, #059669);
 }
 
 /* soft colour washing in behind the front page's opening words */
@@ -268,6 +260,17 @@ body {
 			color-mix(in oklab, var(--tc) 7%, transparent),
 			transparent 70%
 		);
+}
+
+/* "Loading": shown only when a download takes long enough to notice, so a quick one doesn't flash it */
+.show-late {
+	animation: show-late 0.2s 0.3s both;
+}
+
+@keyframes show-late {
+	from {
+		opacity: 0;
+	}
 }
 
 /* requests travelling along a connection */

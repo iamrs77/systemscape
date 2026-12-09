@@ -10,14 +10,16 @@ export const WRAP = 24;
 export const FAILED = '#dc4a32';
 
 /**
- * What a part's label says, the same in the 3D scene and the flat diagram:
- * its name (wrapped), how busy it is when load is shown, the colour of its
- * dot, and the sentence a screen reader reads.
+ * What a part's label says on the diagram: its name (wrapped), how busy it
+ * is when load is shown, the colour of its dot, and the sentence a screen
+ * reader reads.
  */
 export function labelText(
 	component: Component,
 	state: { status: Status | undefined; utilization: number; instances: number },
 	detail: 'none' | 'load',
+	/** Where the name wraps, in characters: sooner for a label drawn bigger. */
+	wrapAt = WRAP,
 ) {
 	const { status, utilization, instances } = state;
 	const isApp = component.kind === 'client';
@@ -47,7 +49,7 @@ export function labelText(
 			? 'down'
 			: `${kindLabel[component.kind]}, ${formatUtilization(utilization)} busy, ${instances} ${instances === 1 ? 'copy' : 'copies'}`;
 	return {
-		lines: wrap(component.name, WRAP),
+		lines: wrap(component.name, wrapAt),
 		detail: line,
 		tone,
 		spoken: `${component.name}: ${spokenState}`,

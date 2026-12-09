@@ -30,8 +30,16 @@ import {
 	type Solid,
 } from './geometry';
 import { iconPaths } from './icons';
-import { FAILED, labelText, toneColour } from './labels';
-import { edgeTraffic, LANE_OFFSET, layoutSystem, LOT_SIZE, pathLength, type Vec2 } from './layout';
+import { FAILED, labelText, toneColour, WRAP } from './labels';
+import {
+	COLUMN_GAP,
+	edgeTraffic,
+	LANE_OFFSET,
+	layoutSystem,
+	LOT_SIZE,
+	pathLength,
+	type Vec2,
+} from './layout';
 
 /**
  * A system drawn as an isometric diagram: a row (tier) per layer, a block per
@@ -71,6 +79,14 @@ export type DiagramProps = {
 };
 
 const LABEL_SIZE = 0.5;
+/**
+ * A part's name is never smaller than this on screen, in pixels: when much of
+ * a system is shown at once, names grow, up to MAX_LABEL_SCALE times.
+ */
+const MIN_LABEL_PX = 11;
+const MAX_LABEL_SCALE = 1.5;
+/** A grown name wraps within this width, so two names a column apart keep a clear gap. */
+const GROWN_WIDTH = COLUMN_GAP - 0.4;
 const LINE = 0.66;
 const DETAIL_SIZE = 0.44;
 /** Figtree, the sans, is narrower than the mono: about half an em a character. */
@@ -143,11 +159,24 @@ export function Diagram({
 	const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
 	const svg = useRef<SVGSVGElement>(null);
 	const [hovered, setHovered] = useState<string | null>(null);
+	// the picture's size on screen, so the names can stay readable however much is shown
+	const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 	const layout = useMemo(() => layoutSystem(system), [system]);
 	const traffic = useMemo(
 		() => edgeTraffic(system, result, journeyId),
 		[system, result, journeyId],
 	);
+
+	useEffect(() => {
+		const element = svg.current;
+		if (!element || bare) return;
+		const observer = new ResizeObserver(([entry]) => {
+			const { width: w, height: h } = entry!.contentRect;
+			setSize((old) => (old?.w === w && old.h === h ? old : { w, h }));
+		});
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [bare]);
 
 	useEffect(() => {
 		const element = svg.current;
@@ -329,6 +358,24 @@ export function Diagram({
 	);
 	const own = moved !== null && moved.fitted === fitted ? moved : null;
 	const viewBox = useAnimatedViewBox(svg, own ? own.box : fitted, own !== null && !own.glide);
+
+	// with much of a system shown, the names would be too small to read: they grow,
+	// and wrap sooner, so two names a column apart don't run together
+	const target = parseBox(own ? own.box : fitted);
+	const perUnit = size ? Math.min(size.w / target.w, size.h / target.h) : 0;
+	const labelScale =
+		perUnit > 0
+			? Math.round(
+					Math.min(MAX_LABEL_SCALE, Math.max(1, MIN_LABEL_PX / (LABEL_SIZE * perUnit))) *
+						20,
+				) / 20
+			: 1;
+	const drawnLabels =
+		labelScale === 1
+			? labels
+			: parts
+					.filter((p) => visibleLabel(p.component.id))
+					.map((p) => labelFor(p, detail, labelScale));
 	const keep = (box: Box, glide = false) =>
 		setMoved({ fitted, box: formatBox(clampBox(box, whole)), glide });
 
@@ -742,7 +789,7 @@ export function Diagram({
 					})}
 
 				{/* labels on top of everything, and they're the buttons the keyboard reaches */}
-				{labels.map((label) => (
+				{drawnLabels.map((label) => (
 					<g
 						key={label.id}
 						role="button"
@@ -764,18 +811,18 @@ export function Diagram({
 							y={label.y - label.height}
 							width={label.width}
 							height={label.height}
-							rx="0.3"
+							rx={0.3 * label.scale}
 							fill={label.id === selected ? '#e0e3ff' : '#ffffff'}
 							fillOpacity={label.id === selected ? 1 : 0.88}
 						/>
 						<text
 							x={label.x}
 							textAnchor="middle"
-							fontSize={LABEL_SIZE}
+							fontSize={LABEL_SIZE * label.scale}
 							fontWeight="600"
 							fill={label.id === selected ? '#3730a3' : INK}
 							stroke="#ffffff"
-							strokeWidth="0.2"
+							strokeWidth={0.2 * label.scale}
 							strokeLinejoin="round"
 							paintOrder="stroke"
 						>
@@ -783,7 +830,7 @@ export function Diagram({
 								<tspan
 									key={line}
 									x={label.x}
-									y={label.y - label.height + 0.62 + i * LINE}
+									y={label.y - label.height + (0.62 + i * LINE) * label.scale}
 								>
 									{line}
 								</tspan>
@@ -792,13 +839,17 @@ export function Diagram({
 						{label.detail && (
 							<text
 								x={label.x}
-								y={label.y - label.height + 0.55 + label.lines.length * LINE}
+								y={
+									label.y -
+									label.height +
+									(0.55 + label.lines.length * LINE) * label.scale
+								}
 								textAnchor="middle"
-								fontSize={DETAIL_SIZE}
+								fontSize={DETAIL_SIZE * label.scale}
 								fontWeight="600"
 								fill={label.detailColour}
 								stroke="#ffffff"
-								strokeWidth="0.18"
+								strokeWidth={0.18 * label.scale}
 								strokeLinejoin="round"
 								paintOrder="stroke"
 								className="font-mono"
@@ -929,11 +980,14 @@ function rank(look: EdgeLook) {
 	return look === 'still' ? 0 : look === 'flow' ? 1 : 2;
 }
 
-function labelFor(part: Drawn, detail: 'none' | 'load') {
-	const text = labelText(part.component, part, detail);
+/** A part's nameplate; `scale` draws it bigger, wrapping within GROWN_WIDTH. */
+function labelFor(part: Drawn, detail: 'none' | 'load', scale = 1) {
+	const wrapAt =
+		scale === 1 ? WRAP : Math.max(8, Math.floor(GROWN_WIDTH / (LABEL_SIZE * scale * SANS)));
+	const text = labelText(part.component, part, detail, wrapAt);
 	const longest = Math.max(
-		...text.lines.map((l) => l.length * LABEL_SIZE * SANS),
-		(text.detail?.length ?? 0) * DETAIL_SIZE * CHAR,
+		...text.lines.map((l) => l.length * LABEL_SIZE * scale * SANS),
+		(text.detail?.length ?? 0) * DETAIL_SIZE * scale * CHAR,
 	);
 	return {
 		id: part.component.id,
@@ -944,8 +998,9 @@ function labelFor(part: Drawn, detail: 'none' | 'load') {
 		dot: text.dot,
 		x: part.labelAt[0],
 		y: part.labelAt[1],
-		width: longest + 0.6,
-		height: 0.2 + text.lines.length * LINE + (text.detail ? 0.5 : 0),
+		scale,
+		width: longest + 0.6 * scale,
+		height: (0.2 + text.lines.length * LINE + (text.detail ? 0.5 : 0)) * scale,
 	};
 }
 

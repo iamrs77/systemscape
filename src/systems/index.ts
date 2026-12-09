@@ -1,25 +1,51 @@
-import { parseSystem } from '@/model/parseSystem';
+import catalog from 'virtual:catalog';
 import type { System } from '@/model/schema';
-import { basics as basicsInput } from './basics';
-import { rideHailing } from './rideHailing';
-import { stockroom } from './stockroom';
-import { upiPayments } from './upiPayments';
-import { videoStreaming } from './videoStreaming';
+import type { SystemOutline } from './outline';
+import { sources } from './sources';
 
-/** The systems you can explore, checked once when the app loads. */
-export const systems: readonly System[] = [
-	parseSystem(rideHailing),
-	parseSystem(videoStreaming),
-	parseSystem(upiPayments),
-	parseSystem(stockroom),
-];
+/** Every system's outline, in order, the fundamentals first: enough for the home page and the links. */
+export const outlines: readonly SystemOutline[] = catalog;
 
-/** The basics: a made-up shop app with a hand-written course on the ideas behind every system. */
-export const basics: System = parseSystem(basicsInput);
+/** The fundamentals: a made-up shop app with a hand-written course on the ideas behind every system. */
+export const basicsOutline: SystemOutline = outlines.find((s) => s.id === 'basics')!;
 
-/** Every system you can open, the basics included. */
-export const allSystems: readonly System[] = [basics, ...systems];
+/** The apps you can look inside. */
+export const appOutlines: readonly SystemOutline[] = outlines.filter((s) => s.id !== 'basics');
 
+const loaded = new Map<string, System>();
+const loading = new Map<string, Promise<System>>();
+
+/**
+ * Downloads a system and checks it, once. Safe to call again and again: on
+ * the home page to start early, and on the system's page to wait for it.
+ */
+export function loadSystem(id: string): Promise<System> {
+	let promise = loading.get(id);
+	if (!promise) {
+		const source = sources[id];
+		if (!source) return Promise.reject(new Error(`There's no system "${id}"`));
+		promise = Promise.all([source(), import('@/model/parseSystem')]).then(
+			([input, { parseSystem }]) => {
+				const system = parseSystem(input);
+				loaded.set(id, system);
+				return system;
+			},
+		);
+		// a download that failed stays failed, so the page can say so: the browser
+		// won't fetch the same file again anyway, and "Try again" reloads the page
+		loading.set(id, promise);
+	}
+	return promise;
+}
+
+/** A system, if it's been downloaded. */
+export function loadedSystem(id: string): System | undefined {
+	return loaded.get(id);
+}
+
+/** A system that's been downloaded: the pages that use this only show once it has. */
 export function getSystem(id: string): System {
-	return allSystems.find((s) => s.id === id) ?? systems[0]!;
+	const system = loaded.get(id);
+	if (!system) throw new Error(`The system "${id}" hasn't been loaded`);
+	return system;
 }

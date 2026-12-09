@@ -3,7 +3,7 @@ import type { Track } from '@/learn/course';
 
 /**
  * The data format for a system. Each system in src/systems is one of these,
- * checked by `parseSystem` so a typo fails the tests, not the 3D scene.
+ * checked by `parseSystem` so a typo fails the build, not the diagram.
  */
 
 export const componentKinds = [

@@ -41,16 +41,23 @@ flowchart TB
 
 Everything below the store is a pure function of its inputs: the simulation, the explanations, the lessons, the layout and the drawing maths.
 
-| Folder         | What's in it                                                                                                                                                                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/model`    | The zod schema for a system, and `parseSystem`, which also checks every reference (a hop to a component that doesn't exist, a hop from somewhere the journey hasn't reached) and lists every problem at once.                                     |
-| `src/systems`  | One file per system, and the registry (with the systems still to come).                                                                                                                                                                           |
-| `src/sim`      | The simulation, the plain-words explanations, and number formatting.                                                                                                                                                                              |
-| `src/store.ts` | The conditions you've set, the latest result, what's selected and followed, and the lessons you've finished (kept in `localStorage`). Every action that changes the conditions re-runs the simulation.                                            |
-| `src/learn`    | The lessons, made from a system's data, and what each step's diagram runs.                                                                                                                                                                        |
-| `src/diagram`  | The diagram: where each part goes and how calls are routed (`layout.ts`), the projection and block shapes (`geometry.ts`), and the SVG (`Diagram.tsx`).                                                                                           |
-| `src/ui`       | The home page, the course, the lesson and Explore freely screens, and their panels. `palette.ts` holds the systems', tracks' and lessons' colours, and `posters.tsx` the drawn posters on the home page ([design](design.md)).                    |
-| `src/route.ts` | Which page you're on, read from the URL's hash: `#/` is the home page, `#/ride-hailing/learn/request-ride/3` a lesson's third step, `/explore` Explore freely ([ADR 0007](adr/0007-hash-routing.md)). The store follows the system the URL names. |
+| Folder            | What's in it                                                                                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/model`       | The zod schema for a system, and `parseSystem`, which also checks every reference (a hop to a component that doesn't exist, a hop from somewhere the journey hasn't reached) and lists every problem at once.                                     |
+| `src/systems`     | One file per system; `sources.ts`, the list of them, each a download of its own; and `outline.ts`, the catalog the home page shows, worked out when the site is built.                                                                            |
+| `src/sim`         | The simulation, the plain-words explanations, and number formatting.                                                                                                                                                                              |
+| `src/store.ts`    | The conditions you've set, the latest result, and what's selected and followed. Every action that changes the conditions re-runs the simulation.                                                                                                  |
+| `src/progress.ts` | The lessons you've finished, kept in `localStorage`, apart from the store so the home page can show them without loading the simulation.                                                                                                          |
+| `src/learn`       | The lessons, made from a system's data, and what each step's diagram runs.                                                                                                                                                                        |
+| `src/diagram`     | The diagram: where each part goes and how calls are routed (`layout.ts`), the projection and block shapes (`geometry.ts`), and the SVG (`Diagram.tsx`).                                                                                           |
+| `src/ui`          | The home page, the course, the lesson and Explore freely screens, and their panels. `palette.ts` holds the systems', tracks' and lessons' colours, and `posters.tsx` the drawn posters on the home page ([design](design.md)).                    |
+| `src/route.ts`    | Which page you're on, read from the URL's hash: `#/` is the home page, `#/ride-hailing/learn/request-ride/3` a lesson's third step, `/explore` Explore freely ([ADR 0007](adr/0007-hash-routing.md)). The store follows the system the URL names. |
+
+## What downloads when
+
+The home page comes first, on its own: React, the home page and its posters, and a catalog of every system's name, tagline, part count, lesson ids and tracks. A system's page (the diagram, the simulation, the lessons and the glossary) and the system itself are separate downloads, fetched when a system is opened, or as soon as its card on the home page is pointed at ([ADR 0011](adr/0011-load-systems-when-opened.md)).
+
+The catalog is `virtual:catalog`, made by a plugin in `vite.config.ts`. It loads `src/systems/outline.ts` in Node with Vite's `runnerImport`: that parses every system listed in `src/systems/sources.ts` and builds its lessons, so the catalog always matches them, and a broken system fails the build. In development it's made again on the next page load after a system or lesson file changes.
 
 ## The data
 
@@ -141,7 +148,7 @@ Each step names the parts to show, the journey to draw (and, with `draw`, others
 - **Calls and requests**: an arrow per call, dashed for background work; the call being explained is highlighted. Requests are dots moving along them (SVG animation, paused for people who ask for reduced motion): more for busier calls, red for the share that fails, fading before they arrive. The dots illustrate the result; they aren't the simulation itself.
 - **Arrows that would overlap are spread apart** (`spreadOut`): calls leaving or entering the same side of a part do so at points spread along it, in the order of where they go, so they don’t cross there; calls running along the same street each get a track of their own, evenly spaced about its middle (only as many tracks as calls overlap); and calls running up and down too close together are pushed apart. The legend under the diagram shows a sample of each kind of arrow.
 - **Status**: an overloaded part turns red and one that's down grey and dashed; with load shown, each label says how busy its part is.
-- **Names** are nameplates at the foot of each block, inside its lot, where no arrow goes; arrows arrive at the top of a lot and leave from the bottom. Each is an SVG button that tells screen readers the part's kind, how busy it is and how many copies it runs.
+- **Names** are nameplates at the foot of each block, inside its lot, where no arrow goes; arrows arrive at the top of a lot and leave from the bottom. Each is an SVG button that tells screen readers the part's kind, how busy it is and how many copies it runs. They're never drawn smaller than 11 pixels on screen: when much of a system is shown at once, as in Explore freely, they grow (up to half again their size) and wrap sooner, so two names a column apart don't run together.
 - **Zoom**: a lesson step zooms smoothly to the parts it's about, and the row names next to them; Explore freely zooms to the journey being followed, and can fill the screen, with its side panel shown or hidden. You can drag to move and scroll or pinch to zoom (two fingers on a phone, so one still scrolls the page); the next step fits it again.
 
 ## Accessibility
@@ -150,11 +157,11 @@ Every part on the diagram is a button (its label) with a description of its kind
 
 ## Checks
 
-There are no automated tests ([ADR 0009](adr/0009-explore-instead-of-challenges.md)). `parseSystem` checks each system file when the app loads, and every push runs ESLint (with the React Compiler's rules), Prettier, the TypeScript checker and the build.
+There are no automated tests ([ADR 0009](adr/0009-explore-instead-of-challenges.md)). `parseSystem` checks each system file when the site is built (making the catalog) and again when a system is opened, and every push runs ESLint (with the React Compiler's rules), Prettier, the TypeScript checker and the build.
 
 ## Limits
 
 - **Steady state only.** It shows where things settle, not how they get there: no warm-up, no queues draining after a spike, no thundering herd at the moment a cache comes back. See [ADR 0002](adr/0002-steady-state-model.md).
 - **Averages, not distributions.** Latency is a typical wait, not a p99.
-- **Hops are sequential.** Calls a service makes in parallel are added up as if made one after another.
+- **Parallel calls only where marked.** Calls are added up one after another unless they share a `together` name. Only the fundamentals mark them so far, so in the four apps, calls a real service would make at once still add up.
 - **Illustrative numbers.** Capacities and traffic are chosen so the trade-offs show, not measured from any company.

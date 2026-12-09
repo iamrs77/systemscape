@@ -1,26 +1,28 @@
 import {
+	Component,
 	type CSSProperties,
+	lazy,
 	type ReactNode,
+	Suspense,
 	useEffect,
 	useId,
 	useLayoutEffect,
-	useMemo,
 	useRef,
 	useState,
 } from 'react';
-import { Diagram, type EdgeLook } from '@/diagram/Diagram';
-import { edgeKey, journeyComponents } from '@/diagram/layout';
-import { lessonsOf, stepInput } from '@/learn/lessons';
-import type { System } from '@/model/schema';
-import { simulate } from '@/sim/engine';
-import { lessonHref, systemHref } from '@/route';
-import { startingJourney, useApp } from '@/store';
-import { allSystems, basics, systems } from '@/systems';
+import { useLearnedCount, useNextLesson } from '@/progress';
+import { lessonHref } from '@/route';
+import { appOutlines, basicsOutline, outlines } from '@/systems';
+import type { SystemOutline } from '@/systems/outline';
+import { Logo, REPO_URL } from './brand';
 import { ArrowIcon, CheckIcon, GitHubIcon } from './icons';
 import { systemColor, trackColor } from './palette';
 import { SystemPoster } from './posters';
-import { Logo, REPO_URL } from './TopBar';
+import { preload } from './preload';
 import { useMediaQuery } from './useMediaQuery';
+
+/** A small live drawing, for a system without a poster: downloaded only if one is needed. */
+const DiagramPreview = lazy(() => import('./DiagramPreview'));
 
 const TITLE = 'Systemscape: how big apps are built';
 
@@ -29,10 +31,7 @@ export function Home() {
 	useEffect(() => {
 		document.title = TITLE;
 	}, []);
-	const lessonCount = useMemo(
-		() => allSystems.reduce((n, system) => n + lessonsOf(system).length, 0),
-		[],
-	);
+	const lessonCount = outlines.reduce((n, system) => n + system.lessons.length, 0);
 
 	return (
 		<div className="isolate flex min-h-dvh flex-col overflow-x-clip">
@@ -69,7 +68,7 @@ export function Home() {
 							className="live-dot size-2 rounded-full bg-emerald-500"
 							aria-hidden="true"
 						/>
-						Live simulations · {lessonCount} lessons · {systems.length} systems
+						Live simulations · {lessonCount} lessons · {appOutlines.length} systems
 					</p>
 					<h1 className="mt-5 text-4xl font-bold tracking-tight text-balance sm:text-6xl">
 						Learn how <span className="text-shimmer">big apps</span> are built.
@@ -105,7 +104,7 @@ export function Home() {
 						things.
 					</p>
 					<ul className="mt-6 grid gap-6 sm:grid-cols-2">
-						{systems.map((system, i) => (
+						{appOutlines.map((system, i) => (
 							<li key={system.id}>
 								<SystemCard system={system} color={systemColor(system.id, i)} />
 							</li>
@@ -192,7 +191,7 @@ function link(a: Box, b: Box, turn: 'left' | 'right' | null) {
  * one above, and a dotted line carries you from one track to the next.
  */
 function FundamentalsPath() {
-	const tracks = basics.course ?? [];
+	const tracks = basicsOutline.tracks ?? [];
 	const wide = useMediaQuery('(min-width: 1024px)');
 	const mid = useMediaQuery('(min-width: 640px)');
 	const cols = wide ? 4 : mid ? 2 : 1;
@@ -289,8 +288,8 @@ function FundamentalsPath() {
 						<li key={track.id} style={{ gridRow: row + 1, gridColumn: col + 1 }}>
 							<TrackStep
 								number={i + 1}
-								id={track.id}
 								name={track.name}
+								lessons={track.lessons}
 								color={trackColor(i)}
 							/>
 						</li>
@@ -304,25 +303,28 @@ function FundamentalsPath() {
 /** One track on the path: its number, its name, and how far you've got. */
 function TrackStep({
 	number,
-	id,
 	name,
+	lessons,
 	color,
 }: {
 	number: number;
-	id: string;
 	name: string;
+	/** Its lessons' ids, in order. */
+	lessons: string[];
 	color: string;
 }) {
-	const lessons = lessonsOf(basics).filter((l) => l.track?.id === id);
-	const learned = useApp(
-		(s) => lessons.filter((l) => s.learned.includes(`${basics.id}/${l.id}`)).length,
-	);
+	const learned = useLearnedCount(basicsOutline.id, lessons);
+	// the card carries on where you left off in this track
+	const next = useNextLesson(basicsOutline.id, lessons);
 	const started = learned > 0;
 	const done = lessons.length > 0 && learned === lessons.length;
 	return (
 		<article
 			className="track-card group relative flex h-full items-center gap-3.5 p-4"
 			style={{ '--tc': color } as CSSProperties}
+			// pointing at a track starts downloading the lessons, so they're ready on the click
+			onPointerEnter={() => preload(basicsOutline.id)}
+			onFocus={() => preload(basicsOutline.id)}
 		>
 			<span
 				className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-(--tc) font-display text-lg font-bold text-white shadow-[inset_0_-3px_0_rgb(0_0_0/0.18)] transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-6"
@@ -334,7 +336,7 @@ function TrackStep({
 				<h3 className="text-[15px] leading-snug font-semibold">
 					{/* the whole card is the link: this stretches it over the card */}
 					<a
-						href={lessonHref(basics.id, lessons[0]!.id)}
+						href={lessonHref(basicsOutline.id, next)}
 						className="after:absolute after:inset-0 after:rounded-[18px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-cyan-600"
 					>
 						{name}
@@ -362,22 +364,35 @@ function TrackStep({
 	);
 }
 
-/** A system: a big live drawing of it, its name, and how far you've got. */
-function SystemCard({ system, color }: { system: System; color: string }) {
-	const lessons = lessonsOf(system);
-	const learned = useApp(
-		(s) => s.learned.filter((key) => key.startsWith(`${system.id}/`)).length,
-	);
+/** A system: its poster, its name, and how far you've got. */
+function SystemCard({ system, color }: { system: SystemOutline; color: string }) {
+	const lessons = system.lessons;
+	const learned = useLearnedCount(system.id, lessons);
+	// Continue opens the first lesson you haven't finished; with all done, it starts again
+	const next = useNextLesson(system.id, lessons);
 	const started = learned > 0;
+	const done = learned === lessons.length;
 
 	return (
 		<article
 			className="system-card group relative flex h-full flex-col overflow-hidden"
 			style={{ '--tc': color } as CSSProperties}
+			// pointing at a card starts downloading the system, so it's ready on the click
+			onPointerEnter={() => preload(system.id)}
+			onFocus={() => preload(system.id)}
 		>
 			<div className="relative h-44 overflow-hidden border-b border-(--tc)/15 sm:h-52">
 				<div className="size-full transition-transform duration-500 group-hover:scale-[1.04]">
-					<SystemPoster id={system.id} fallback={<DiagramPreview system={system} />} />
+					<SystemPoster
+						id={system.id}
+						fallback={
+							<Optional>
+								<Suspense fallback={<div className="system-stage size-full" />}>
+									<DiagramPreview systemId={system.id} />
+								</Suspense>
+							</Optional>
+						}
+					/>
 				</div>
 				{system.basis === 'real' && (
 					<span className="absolute top-3 left-3 rounded-full bg-(--tc) px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
@@ -389,7 +404,7 @@ function SystemCard({ system, color }: { system: System; color: string }) {
 				<h3 className="text-xl font-bold tracking-tight">
 					{/* the whole card is the link: this stretches it over the card */}
 					<a
-						href={systemHref(system.id)}
+						href={lessonHref(system.id, next)}
 						className="after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-cyan-600"
 					>
 						{system.name}
@@ -401,13 +416,13 @@ function SystemCard({ system, color }: { system: System; color: string }) {
 						{lessons.length} lessons
 					</span>
 					<span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-600">
-						{system.components.length} parts
+						{system.parts} parts
 					</span>
 					<span
 						className="ml-auto inline-flex items-center gap-1 font-semibold text-(--tc-ink)"
 						aria-hidden="true"
 					>
-						{started ? 'Continue' : 'Start learning'}
+						{done ? 'Go over it again' : started ? 'Continue' : 'Start learning'}
 						<ArrowIcon
 							width={12}
 							height={12}
@@ -431,31 +446,15 @@ function SystemCard({ system, color }: { system: System; color: string }) {
 	);
 }
 
-/** A small live drawing of a system, for one without a poster. */
-function DiagramPreview({ system }: { system: System }) {
-	const preview = useMemo(() => {
-		const journey = startingJourney(system);
-		return {
-			result: simulate(system, stepInput(system, undefined)),
-			journeyId: journey.id,
-			focus: journeyComponents(system, journey.id),
-			edges: new Map<string, EdgeLook>(
-				journey.hops.map((h) => [edgeKey(h.from, h.to), 'flow']),
-			),
-		};
-	}, [system]);
+/** Something the page can do without: if it fails, it shows nothing, and the rest of the page carries on. */
+class Optional extends Component<{ children: ReactNode }, { failed: boolean }> {
+	override state = { failed: false };
 
-	return (
-		<div className="system-stage size-full p-3">
-			<Diagram
-				system={system}
-				result={preview.result}
-				edges={preview.edges}
-				journeyId={preview.journeyId}
-				focus={preview.focus}
-				bare
-				title={`${system.name}, drawn as a diagram`}
-			/>
-		</div>
-	);
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+
+	override render() {
+		return this.state.failed ? null : this.props.children;
+	}
 }

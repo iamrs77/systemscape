@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import type { System } from '@/model/schema';
-import { simulate, type Balancing, type SimInput, type SimResult } from '@/sim/engine';
+import {
+	defaultInput,
+	simulate,
+	type Balancing,
+	type SimInput,
+	type SimResult,
+} from '@/sim/engine';
 import type { Change } from '@/sim/fixes';
 import { mainJourney } from '@/learn/lessons';
 import {
@@ -10,7 +16,7 @@ import {
 	scenarioInput,
 	type Conditions,
 } from '@/sim/scenario';
-import { getSystem, systems } from '@/systems';
+import { getSystem } from '@/systems';
 
 export type Option = 'autoscale' | 'retries' | 'circuitBreakers' | 'sudden';
 export type Dialog = 'about' | 'glossary' | null;
@@ -20,6 +26,7 @@ export { MAX_INSTANCES };
 export const TRAFFIC_RANGE = { min: 0.25, max: 8 } as const;
 
 type State = {
+	/** The system being explored; empty until its page has downloaded it. */
 	systemId: string;
 	presetId: string;
 	input: SimInput;
@@ -30,8 +37,6 @@ type State = {
 	hovered: string | null;
 	/** The journey whose requests are shown flowing; null for all of them. */
 	journeyId: string | null;
-	/** Lessons finished, as "system/lesson". */
-	learned: string[];
 	paused: boolean;
 	dialog: Dialog;
 	/** The side panels, widened from how they start. */
@@ -65,10 +70,6 @@ type Actions = {
 	reset(): void;
 	/** Makes one of the fixes offered for a problem. */
 	applyChange(change: Change): void;
-	/** Marks a lesson of the current system as finished. */
-	markLearned(lessonId: string): void;
-	/** Forgets the finished lessons of the current system. */
-	resetProgress(): void;
 	setPaused(paused: boolean): void;
 	openDialog(dialog: Dialog): void;
 	/** Widens a side panel, or puts it back. */
@@ -77,7 +78,6 @@ type Actions = {
 
 export type AppState = State & Actions;
 
-const LEARNED_KEY = 'systemscape:learned';
 const WIDE_KEY = 'systemscape:wide';
 
 export type Wide = { left: boolean; right: boolean };
@@ -90,24 +90,6 @@ function loadWide(): Wide {
 		return { left: wide.left === true, right: wide.right === true };
 	} catch {
 		return { left: false, right: false };
-	}
-}
-
-/** Saved progress: a list of "system/thing" keys. */
-function load(key: string): string[] {
-	try {
-		const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
-		return Array.isArray(saved) ? saved.filter((x) => typeof x === 'string') : [];
-	} catch {
-		return [];
-	}
-}
-
-function save(key: string, list: string[]) {
-	try {
-		localStorage.setItem(key, JSON.stringify(list));
-	} catch {
-		// progress just isn't remembered
 	}
 }
 
@@ -137,12 +119,20 @@ function fresh(system: System) {
 	};
 }
 
+/** No system yet: a system's page downloads it, then selects it. */
+const none = {
+	systemId: '',
+	presetId: '',
+	input: defaultInput,
+	result: { components: {}, journeys: {}, bottleneck: null } satisfies SimResult,
+	journeyId: null,
+};
+
 export function initialState(): State {
 	return {
-		...fresh(systems[0]!),
+		...none,
 		selected: null,
 		hovered: null,
-		learned: load(LEARNED_KEY),
 		paused: prefersReducedMotion(),
 		wide: loadWide(),
 		dialog: null,
@@ -272,21 +262,6 @@ export const useApp = create<AppState>()((set, get) => {
 			else get().setOption(change.option, change.on);
 		},
 
-		resetProgress() {
-			const mine = (key: string) => key.startsWith(`${get().systemId}/`);
-			const learned = get().learned.filter((key) => !mine(key));
-			save(LEARNED_KEY, learned);
-			set({ learned });
-		},
-
-		markLearned(lessonId) {
-			const key = `${get().systemId}/${lessonId}`;
-			if (get().learned.includes(key)) return;
-			const learned = [...get().learned, key];
-			save(LEARNED_KEY, learned);
-			set({ learned });
-		},
-
 		setPaused(paused) {
 			set({ paused });
 		},
@@ -307,5 +282,5 @@ export const useApp = create<AppState>()((set, get) => {
 	};
 });
 
-/** The system being explored. */
+/** The system being explored: only for what's shown once it's been downloaded and selected. */
 export const useSystem = () => getSystem(useApp((s) => s.systemId));

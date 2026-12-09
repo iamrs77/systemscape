@@ -4,6 +4,8 @@
 
 Learn how big apps are built, one step at a time. Pick an app you use every day and take its backend apart: what each part does, how a request travels through them, and what breaks when everyone shows up at once.
 
+**Try it: [systemscape-amber.vercel.app](https://systemscape-amber.vercel.app)**
+
 There are four systems so far: a **ride-hailing app** like Uber or Ola, a **video streaming app** like Netflix or Hotstar, **UPI payments** through an app like PhonePe or Google Pay, and [**Stockroom**](https://github.com/iamrs77/stockroom), my own inventory app, drawn from its real code.
 
 New to system design? Start with **the fundamentals**: eleven tracks, 66 lessons (how requests work, performance, scaling, storing data, data on many machines, communication, reliability, architecture, security, shipping, and whole systems) that teach the ideas every system here is built from, one at a time, on a small shop app. Each lesson names every common way of doing it, how each works, what it costs, and when to choose it, and shows it happening: latency percentiles and napkin math, load balancing algorithms and layer 4 against layer 7, cache writes and stampedes, CDNs, autoscaling, SQL and the kinds of NoSQL, indexes, storage engines, transactions and isolation levels, replication, quorums, sharding, consistent hashing, unique IDs, CAP, consensus, REST, gRPC and GraphQL, queues, Kafka, WebSockets and webhooks, failover and disaster recovery, retries, circuit breakers, rate limiting algorithms, observability and SLOs, microservices, service discovery, sagas, stream processing, authentication, authorization, encryption, testing and deployments. The last track puts it all together: how to approach a design, then a URL shortener, a news feed and a chat app, built up a piece at a time.
@@ -49,7 +51,7 @@ flowchart LR
   store --> panels
 ```
 
-- **A system is data.** Components, the journeys through them and traffic scenarios live in one TypeScript file, checked by a zod schema and a second pass that every id it mentions exists. Any typo is reported, all at once, when the app loads.
+- **A system is data.** Components, the journeys through them and traffic scenarios live in one TypeScript file, checked by a zod schema and a second pass that every id it mentions exists. Any typo is reported, all at once, when the site is built.
 - **The simulation finds where things settle.** Load and failures feed each other (failures cause retries, retries add load, load causes failures), so it iterates until the numbers stop changing. It models queueing delay, overload, timeouts, retries, circuit breakers, caches, optional and background steps, work that waits in a queue for a busy worker, time spent crossing the network, and autoscaling that can't keep up with a sudden rush. It's deterministic and takes under a millisecond.
 - **The lessons write themselves.** They're made from the system's data: the big picture a row at a time, then a step per call of each journey, then the scenario that's hardest on it (found by running each one), then a step that opens Explore freely on it. A new system gets its lessons without writing any.
 - **A diagram, drawn in SVG.** Each part is one soft, rounded block with its icon on a white disc on top; a database is a stack of discs, an app a phone, and a badge like ×3 says how many copies are running. Names sit on the blocks and arrows run between the rows, so neither hides the other. Drag to move it, scroll or pinch to zoom; each lesson step glides to the parts it's about. The drawing maths is pure functions, and every part's name is a button the keyboard reaches.
@@ -58,7 +60,7 @@ flowchart LR
 - **Every page has its own link.** The home page, each lesson and step, and Explore freely have their own address (`#/ride-hailing/learn/request-ride/3`), kept in the URL's hash so it works on any static host.
 - **A front page with colour.** The fundamentals wind down the page as a path, one colour per track, joined by a line with dots moving along it. Each system has a colour of its own and a drawn, animated poster: a car crossing a city, a film going out live, a ₹ coin passing through the bank, a scanner sweeping the shelves. The lesson pages keep to one calm indigo, so the diagram stands out.
 - **It works on phones.** The course folds into one button, and the step's explanation follows the diagram.
-- **Small.** The whole app is 140 KB of JavaScript (gzipped), and needs no WebGL.
+- **Small.** The home page needs 80 KB of JavaScript (gzipped), and nothing needs WebGL. Each system downloads only when you open it: about 120 KB more for an app like ride-hailing, and about 320 KB for the fundamentals' 66 lessons. Pointing at a card starts the download, so it's usually ready by the click.
 
 The design, the simulation's formulas and the reasons behind each decision are in the [documentation](#documentation).
 
@@ -69,7 +71,7 @@ The design, the simulation's formulas and the reasons behind each decision are i
 | App         | React 19, TypeScript, Vite                                         | Fast to build and reload, and strict types catch a broken system file before it runs.                                           |
 | Diagram     | SVG, drawn by React                                                | Crisp at any size, with labels that are real buttons, and the drawing maths is plain functions.                                 |
 | State       | zustand                                                            | One small store for the conditions and the simulation's result; components subscribe to just the slice they draw.               |
-| Data checks | zod                                                                | Each system file is validated when the app starts.                                                                              |
+| Data checks | zod                                                                | Each system file is validated when the site is built, and again when it's opened.                                               |
 | Styling     | Tailwind CSS 4, Bricolage Grotesque, Figtree and IBM Plex Mono     | Quick to build a consistent interface, with nothing to load at runtime; the fonts are bundled, not fetched from a font service. |
 | Tooling     | ESLint (with the React Compiler's rules), Prettier, GitHub Actions | Checked on every push, along with the types and the build.                                                                      |
 
@@ -96,12 +98,13 @@ The build is a static site with relative paths, so `dist/` can be served from an
 src/
   model/      the data format for a system (zod schema), and parseSystem, which checks it
   sim/        the simulation, number formatting, and the plain-words explanations
-  systems/    one file per system, and the list of systems
+  systems/    one file per system, the list of them, and the outline the home page shows
   learn/      the lessons, made from a system's data, and the shared glossary
   diagram/    the diagram: layout and drawing maths (pure functions), and the SVG itself
   ui/         the home page, the course, the lesson and Explore freely screens, and their panels
   route.ts    which page you're on (home, a lesson step, Explore freely), from the URL's hash
   store.ts    the app's state, and the actions that re-run the simulation
+  progress.ts the lessons you've finished, remembered in this browser
 docs/         architecture, design, decisions, and how to add a system
 ```
 
@@ -120,7 +123,8 @@ docs/         architecture, design, decisions, and how to add a system
   [7. Pages in the URL's hash](docs/adr/0007-hash-routing.md) ·
   [8. A drawn diagram and guided lessons](docs/adr/0008-diagram-and-lessons.md) ·
   [9. Explore freely instead of challenges](docs/adr/0009-explore-instead-of-challenges.md) ·
-  [10. A look of its own](docs/adr/0010-a-look-of-its-own.md)
+  [10. A look of its own](docs/adr/0010-a-look-of-its-own.md) ·
+  [11. Download a system when it's opened](docs/adr/0011-load-systems-when-opened.md)
 
 ## License
 

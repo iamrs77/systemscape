@@ -2,7 +2,7 @@
 	"name": "systemscape",
 	"version": "0.1.0",
 	"private": true,
-	"description": "Explore how large systems are built, in 3D: watch requests flow, push the traffic, break things and fix them.",
+	"description": "Learn how big apps are built, one step at a time: watch requests flow, push the traffic, break things and fix them.",
 	"author": "Rohit Sharma",
 	"license": "MIT",
 	"type": "module",
