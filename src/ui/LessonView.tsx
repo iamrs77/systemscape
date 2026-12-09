@@ -9,6 +9,7 @@ import { formatMs } from '@/sim/format';
 import { useProgress } from '@/progress';
 import { exploreHref, lessonHref, replaceRoute } from '@/route';
 import { useApp, useSystem } from '@/store';
+import { basicsOutline } from '@/systems';
 import { kindLabel } from '@/theme';
 import { Callout, DiagramFrame, Facts } from './bits';
 import { Explained } from './Explained';
@@ -301,6 +302,26 @@ function StepCard({
 						</Callout>
 					)}
 				</div>
+				{step.see && step.see.length > 0 && (
+					<nav aria-label="Learn the idea" className="mt-4">
+						<p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+							Learn the idea
+						</p>
+						<ul className="mt-1.5 flex flex-wrap gap-1.5">
+							{step.see.map((id) => (
+								<li key={id}>
+									<a
+										href={lessonHref(basicsOutline.id, id)}
+										className="inline-flex items-center gap-1 rounded-full border border-(--tc)/20 bg-(--tc)/6 px-2.5 py-1 text-xs font-medium text-(--tc-ink) transition-colors hover:bg-(--tc)/12"
+									>
+										{basicsOutline.titles[id] ?? id}
+										<ArrowIcon width={11} height={11} />
+									</a>
+								</li>
+							))}
+						</ul>
+					</nav>
+				)}
 				{about && (
 					<button
 						type="button"

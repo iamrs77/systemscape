@@ -30,6 +30,8 @@ export type Conditions = {
 	traffic?: number;
 	/** Only these journeys run; the others are switched off. */
 	only?: string[];
+	/** Extra traffic for some journeys, by id: 5 for five times as many ride requests. */
+	more?: Record<string, number>;
 	down?: string[];
 	copies?: Record<string, number>;
 	/** Bigger servers: 2 is twice the capacity for each copy. */
@@ -70,6 +72,9 @@ export function conditionsInput(system: System, conditions: Conditions): SimInpu
 				? Math.max(journeyTraffic[journey.id] ?? 1, 1)
 				: 0;
 		}
+	}
+	for (const [id, factor] of Object.entries(conditions.more ?? {})) {
+		journeyTraffic[id] = (journeyTraffic[id] ?? 1) * factor;
 	}
 	return {
 		...base,

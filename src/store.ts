@@ -28,7 +28,10 @@ export const TRAFFIC_RANGE = { min: 0.25, max: 8 } as const;
 type State = {
 	/** The system being explored; empty until its page has downloaded it. */
 	systemId: string;
+	/** The evening chosen, or empty when a lesson set the conditions up itself. */
 	presetId: string;
+	/** What a lesson’s “try it” set up, so Reset goes back to it; null after choosing an evening. */
+	start: Conditions | null;
 	input: SimInput;
 	result: SimResult;
 	/** The component shown in the inspector. */
@@ -66,7 +69,7 @@ type Actions = {
 	selectJourney(journeyId: string | null): void;
 	/** Starts exploring from an evening, following a journey: where a lesson's "try it yourself" leads. */
 	setUp(presetId: string | null, journeyId: string | null, conditions?: Conditions): void;
-	/** Back to how the evening started. */
+	/** Back to how the evening, or the lesson’s “try it”, started. */
 	reset(): void;
 	/** Makes one of the fixes offered for a problem. */
 	applyChange(change: Change): void;
@@ -113,6 +116,7 @@ function fresh(system: System) {
 	return {
 		systemId: system.id,
 		presetId: preset.id,
+		start: null,
 		input,
 		result: simulate(system, input),
 		journeyId: startingJourney(system).id as string | null,
@@ -123,6 +127,7 @@ function fresh(system: System) {
 const none = {
 	systemId: '',
 	presetId: '',
+	start: null,
 	input: defaultInput,
 	result: { components: {}, journeys: {}, bottleneck: null } satisfies SimResult,
 	journeyId: null,
@@ -162,7 +167,8 @@ export const useApp = create<AppState>()((set, get) => {
 		applyPreset(id) {
 			const preset = system().presets.find((p) => p.id === id);
 			if (!preset) return;
-			set({ presetId: id });
+			// choosing an evening replaces whatever a lesson set up
+			set({ presetId: id, start: null });
 			run({ ...get().input, ...scenarioConditions(preset) });
 		},
 
@@ -243,12 +249,24 @@ export const useApp = create<AppState>()((set, get) => {
 		},
 
 		setUp(presetId, journeyId, conditions) {
-			const preset = system().presets.find((p) => p.id === presetId) ?? system().presets[0]!;
-			set({ presetId: preset.id, journeyId, selected: null });
-			run(conditions ? conditionsInput(system(), conditions) : scenarioInput(preset));
+			const preset = system().presets.find((p) => p.id === presetId);
+			if (conditions) {
+				// a lesson’s own set-up: no evening is chosen, unless the lesson named one
+				set({ presetId: preset?.id ?? '', start: conditions, journeyId, selected: null });
+				run(conditionsInput(system(), conditions));
+			} else {
+				const evening = preset ?? system().presets[0]!;
+				set({ presetId: evening.id, start: null, journeyId, selected: null });
+				run(scenarioInput(evening));
+			}
 		},
 
 		reset() {
+			const start = get().start;
+			if (start) {
+				run(conditionsInput(system(), start));
+				return;
+			}
 			const preset =
 				system().presets.find((p) => p.id === get().presetId) ?? system().presets[0]!;
 			run(scenarioInput(preset));

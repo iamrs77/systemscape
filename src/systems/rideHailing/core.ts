@@ -1,11 +1,14 @@
+import type { LessonSpec } from '@/learn/course';
 import type { SystemInput } from '@/model/schema';
 
 /**
  * A ride-hailing app, simplified, based on what Uber and others have shared
- * in public talks and posts. Traffic numbers are for one big city on an
- * ordinary evening; they're illustrative, chosen so the trade-offs show.
+ * in public talks and posts: the design as it runs. Traffic numbers are for
+ * a busy evening across the country; they're illustrative, chosen so the
+ * trade-offs show. The course (the other files here) adds the simpler
+ * designs its lessons compare, switched off on every evening.
  */
-export const rideHailing: SystemInput = {
+const design: SystemInput = {
 	id: 'ride-hailing',
 	name: 'Ride-hailing app',
 	tagline:
@@ -13,7 +16,7 @@ export const rideHailing: SystemInput = {
 	basis: 'inspired',
 	description: [
 		'A rider asks for a ride. The app finds a nearby driver and shows the price and the car on its way. At the end, it charges the rider. Behind the scenes, every working driver’s phone sends its location every few seconds. So the system always knows where every driver is.',
-		'This is a simpler version, based on public talks and blog posts by engineers. It is not any company’s real system. The traffic numbers are examples, for one big city on an ordinary evening.',
+		'This is a simpler version, based on public talks and blog posts by engineers. It is not any company’s real system. The traffic numbers are examples, for a busy evening across the country: about 100,000 drivers at work, in many cities, all served by one system.',
 	],
 	sources: [
 		{
@@ -84,7 +87,7 @@ export const rideHailing: SystemInput = {
 		},
 		{
 			title: 'Past trips are read from a copy',
-			detail: 'Riders look at old trips and receipts far more often than trips change. So those reads go to a read-only copy of the trip database, a moment behind it. The main database is left free to save new trips. The cost: a trip that just ended can take a second to show up.',
+			detail: 'Riders look at old trips and receipts far more often than trips change. So when a trip ends, it’s copied to the trip history, a separate store kept by rider. The main database is left free to save new trips. The cost: a trip that just ended can take a second to show up.',
 		},
 		{
 			title: 'Notifications go through Apple and Google',
@@ -127,7 +130,7 @@ export const rideHailing: SystemInput = {
 			onFailure:
 				'Nothing gets in, and every journey fails at once. That’s why it runs as a few copies too, and each one can take over.',
 			scaling:
-				'It only passes requests on, so it’s very fast. Two copies can handle a whole city. More are added as traffic grows.',
+				'It only passes requests on, so it’s very fast. Two copies can handle the whole country. More are added as traffic grows.',
 			capacityPerInstance: 60_000,
 			instances: 2,
 			maxInstances: 8,
@@ -229,7 +232,7 @@ export const rideHailing: SystemInput = {
 			scaling:
 				'Working out routes takes a lot of computing. It autoscales, but each copy handles far fewer requests than most services.',
 			capacityPerInstance: 900,
-			instances: 6,
+			instances: 8,
 			maxInstances: 60,
 			latencyMs: 35,
 		},
@@ -367,12 +370,12 @@ export const rideHailing: SystemInput = {
 			kind: 'database',
 			layer: 'data',
 			summary:
-				'A read-only copy of the trip database, a moment behind it. Past trips and receipts are read from here. This kind of copy is called a read replica.',
-			why: 'People look at old trips far more often than trips change. Reading from a copy keeps that work off the trip database, which is busy saving new trips.',
+				'Finished trips, copied from the trip database a moment after they end, and kept by rider, newest first, so “my past trips” is one quick read. Receipts are read from here too.',
+			why: 'People look at old trips far more often than trips change. A copy shaped for reading a rider’s list keeps that work off the trip database, which is busy saving new trips.',
 			onFailure:
 				'Riders can’t see past trips or receipts for a while. Booking, riding and paying carry on.',
 			scaling:
-				'When more people read, add another copy. Each copy gets every change from the trip database a moment later.',
+				'When more people read, add another copy. Each copy gets every finished trip a moment later.',
 			capacityPerInstance: 3_000,
 			instances: 2,
 			latencyMs: 5,
@@ -464,7 +467,7 @@ export const rideHailing: SystemInput = {
 						says: 'Arjun’s new location replaces his old one. It’s saved under the map cell he’s in.',
 						data: {
 							driver: 'Arjun',
-							cell: 'Koramangala #4127',
+							cell: 'tdr1w6',
 							answer: 'saved',
 						},
 					},
@@ -478,7 +481,7 @@ export const rideHailing: SystemInput = {
 						data: {
 							event: 'driver moved',
 							driver: 'Arjun',
-							cell: 'Koramangala #4127',
+							cell: 'tdr1w6',
 						},
 					},
 					mode: 'async',
@@ -495,6 +498,21 @@ export const rideHailing: SystemInput = {
 						},
 					},
 					mode: 'async',
+				},
+				{
+					from: 'surge-worker',
+					to: 'surge-cache',
+					label: 'Save each area’s new price',
+					example: {
+						says: 'Every few seconds, the surge calculator saves each area’s price for the pricing service to read.',
+						data: {
+							area: 'Koramangala',
+							surge: '1.2×',
+						},
+					},
+					mode: 'async',
+					// a price for each area every few seconds, not one write per location
+					share: 0.004,
 				},
 			],
 		},
@@ -553,7 +571,7 @@ export const rideHailing: SystemInput = {
 					example: {
 						says: 'The pricing service asks how busy Rohit’s area is right now.',
 						data: {
-							cell: 'Koramangala #4127',
+							cell: 'tdr1w6',
 							answer: '1.2× (busy)',
 						},
 					},
@@ -641,9 +659,9 @@ export const rideHailing: SystemInput = {
 					to: 'geo-index',
 					label: 'Look in nearby map cells',
 					example: {
-						says: 'Which drivers are free in Rohit’s map cell and the six cells around it?',
+						says: 'Which drivers are free in Rohit’s map cell and the 8 cells around it?',
 						data: {
-							cells: 'Koramangala #4127 and 6 around it',
+							cells: 'tdr1w6 and the 8 around it',
 							answer: '9 free drivers',
 						},
 					},
@@ -697,7 +715,7 @@ export const rideHailing: SystemInput = {
 					example: {
 						says: 'The trip is saved, with its own number, before anyone is told.',
 						data: {
-							trip: 'T-48213',
+							trip: 'T-88412',
 							rider: 'Rohit',
 							driver: 'Arjun',
 							status: 'driver on the way',
@@ -713,7 +731,7 @@ export const rideHailing: SystemInput = {
 						says: 'A note goes on the event stream: a trip just started in Koramangala.',
 						data: {
 							event: 'trip requested',
-							trip: 'T-48213',
+							trip: 'T-88412',
 							area: 'Koramangala',
 						},
 					},
@@ -752,7 +770,7 @@ export const rideHailing: SystemInput = {
 						says: 'Rohit’s app keeps a connection open, so updates arrive without it having to ask.',
 						data: {
 							rider: 'Rohit',
-							watching: 'trip T-48213',
+							watching: 'trip T-88412',
 						},
 					},
 				},
@@ -774,7 +792,7 @@ export const rideHailing: SystemInput = {
 					example: {
 						says: 'Now and then, the gateway checks which driver is on Rohit’s trip.',
 						data: {
-							trip: 'T-48213',
+							trip: 'T-88412',
 							answer: 'Arjun',
 						},
 					},
@@ -856,7 +874,7 @@ export const rideHailing: SystemInput = {
 						says: 'Arjun’s phone says the trip is over.',
 						data: {
 							driver: 'Arjun',
-							trip: 'T-48213',
+							trip: 'T-88412',
 							ended: '9:24 pm',
 						},
 					},
@@ -879,7 +897,7 @@ export const rideHailing: SystemInput = {
 					example: {
 						says: 'The gateway passes it on, with how far and how long the trip was.',
 						data: {
-							trip: 'T-48213',
+							trip: 'T-88412',
 							distance: '6.4 km',
 							time: '19 min',
 						},
@@ -893,7 +911,7 @@ export const rideHailing: SystemInput = {
 					example: {
 						says: 'The final fare is saved straight away, and the trip is marked as done.',
 						data: {
-							trip: 'T-48213',
+							trip: 'T-88412',
 							status: 'completed',
 							fare: '₹218',
 						},
@@ -904,10 +922,10 @@ export const rideHailing: SystemInput = {
 					to: 'event-stream',
 					label: 'Post to the event stream',
 					example: {
-						says: 'A note goes on the event stream: trip T-48213 is done, and the rider owes ₹218.',
+						says: 'A note goes on the event stream: trip T-88412 is done, and the rider owes ₹218.',
 						data: {
 							event: 'trip completed',
-							trip: 'T-48213',
+							trip: 'T-88412',
 							fare: '₹218',
 						},
 					},
@@ -947,9 +965,9 @@ export const rideHailing: SystemInput = {
 					to: 'trip-history',
 					label: 'Copy it to the trip history',
 					example: {
-						says: 'A moment later, the finished trip is copied to the read-only trip history, where Rohit will look for it.',
+						says: 'A moment later, the finished trip is copied to the trip history, under Rohit, where he will look for it.',
 						data: {
-							trip: 'T-48213',
+							trip: 'T-88412',
 							delay: 'about 1 second',
 						},
 					},
@@ -1009,7 +1027,7 @@ export const rideHailing: SystemInput = {
 					example: {
 						says: 'The trips are read from the trip history, not the busy trip database.',
 						data: {
-							answer: '10 trips, newest first. T-48213: ₹218, paid',
+							answer: '10 trips, newest first. T-88412: ₹218, paid',
 						},
 					},
 				},
@@ -1132,7 +1150,8 @@ export const rideHailing: SystemInput = {
 		{
 			id: 'normal',
 			name: 'Normal evening',
-			description: 'An ordinary evening in a big city.',
+			description:
+				'An ordinary busy evening: about 100,000 drivers at work across the country.',
 			traffic: 1,
 		},
 		{
@@ -1154,7 +1173,7 @@ export const rideHailing: SystemInput = {
 		{
 			id: 'new-year',
 			name: 'New Year’s Eve',
-			description: 'It’s midnight, and the whole city wants to go home at the same time.',
+			description: 'It’s midnight, and everyone wants to go home at the same time.',
 			traffic: 2.5,
 			journeyTraffic: { 'request-ride': 6, 'check-price': 5, 'track-driver': 2 },
 			sudden: true,
@@ -1185,3 +1204,37 @@ export const rideHailing: SystemInput = {
 		},
 	],
 };
+
+/** A part of the course: some lessons, and the parts and journeys only they use. */
+export type CourseModule = {
+	lessons: LessonSpec[];
+	/** Parts only these lessons use, with ids starting with the module's prefix. */
+	parts?: SystemInput['components'];
+	/** Journeys only these lessons use: switched off on every evening, so Explore freely shows the design as it runs. */
+	journeys?: SystemInput['journeys'];
+};
+
+/** A track of the course, made of one or more modules. */
+export type TrackPlan = { id: string; name: string; tagline: string; modules: CourseModule[] };
+
+/** The design, with its hand-written course and the parts and journeys the lessons add. */
+export function rideHailingSystem(tracks: TrackPlan[]): SystemInput {
+	const modules = tracks.flatMap((t) => t.modules);
+	const extra = modules.flatMap((m) => m.journeys ?? []);
+	const off = Object.fromEntries(extra.map((j) => [j.id, 0]));
+	return {
+		...design,
+		components: [...design.components, ...modules.flatMap((m) => m.parts ?? [])],
+		journeys: [...design.journeys, ...extra],
+		presets: design.presets.map((p) => ({
+			...p,
+			journeyTraffic: { ...p.journeyTraffic, ...off },
+		})),
+		course: tracks.map((t) => ({
+			id: t.id,
+			name: t.name,
+			tagline: t.tagline,
+			lessons: t.modules.flatMap((m) => m.lessons),
+		})),
+	};
+}

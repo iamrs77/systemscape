@@ -41,17 +41,17 @@ flowchart TB
 
 Everything below the store is a pure function of its inputs: the simulation, the explanations, the lessons, the layout and the drawing maths.
 
-| Folder            | What's in it                                                                                                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/model`       | The zod schema for a system, and `parseSystem`, which also checks every reference (a hop to a component that doesn't exist, a hop from somewhere the journey hasn't reached) and lists every problem at once.                                     |
-| `src/systems`     | One file per system; `sources.ts`, the list of them, each a download of its own; and `outline.ts`, the catalog the home page shows, worked out when the site is built.                                                                            |
-| `src/sim`         | The simulation, the plain-words explanations, and number formatting.                                                                                                                                                                              |
-| `src/store.ts`    | The conditions you've set, the latest result, and what's selected and followed. Every action that changes the conditions re-runs the simulation.                                                                                                  |
-| `src/progress.ts` | The lessons you've finished, kept in `localStorage`, apart from the store so the home page can show them without loading the simulation.                                                                                                          |
-| `src/learn`       | The lessons, made from a system's data, and what each step's diagram runs.                                                                                                                                                                        |
-| `src/diagram`     | The diagram: where each part goes and how calls are routed (`layout.ts`), the projection and block shapes (`geometry.ts`), and the SVG (`Diagram.tsx`).                                                                                           |
-| `src/ui`          | The home page, the course, the lesson and Explore freely screens, and their panels. `palette.ts` holds the systems', tracks' and lessons' colours, and `posters.tsx` the drawn posters on the home page ([design](design.md)).                    |
-| `src/route.ts`    | Which page you're on, read from the URL's hash: `#/` is the home page, `#/ride-hailing/learn/request-ride/3` a lesson's third step, `/explore` Explore freely ([ADR 0007](adr/0007-hash-routing.md)). The store follows the system the URL names. |
+| Folder            | What's in it                                                                                                                                                                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/model`       | The zod schema for a system, and `parseSystem`, which also checks every reference (a hop to a component that doesn't exist, a hop from somewhere the journey hasn't reached) and lists every problem at once.                                       |
+| `src/systems`     | One file per system; `sources.ts`, the list of them, each a download of its own; and `outline.ts`, the catalog the home page shows, worked out when the site is built.                                                                              |
+| `src/sim`         | The simulation, the plain-words explanations, and number formatting.                                                                                                                                                                                |
+| `src/store.ts`    | The conditions you've set, the latest result, and what's selected and followed. Every action that changes the conditions re-runs the simulation.                                                                                                    |
+| `src/progress.ts` | The lessons you've finished, kept in `localStorage`, apart from the store so the home page can show them without loading the simulation.                                                                                                            |
+| `src/learn`       | The lessons, made from a system's data, and what each step's diagram runs.                                                                                                                                                                          |
+| `src/diagram`     | The diagram: where each part goes and how calls are routed (`layout.ts`), the projection and block shapes (`geometry.ts`), and the SVG (`Diagram.tsx`).                                                                                             |
+| `src/ui`          | The home page, the course, the lesson and Explore freely screens, and their panels. `palette.ts` holds the systems', tracks' and lessons' colours, and `posters.tsx` the drawn posters on the home page ([design](design.md)).                      |
+| `src/route.ts`    | Which page you're on, read from the URL's hash: `#/` is the home page, `#/ride-hailing/learn/nearby-drivers/3` a lesson's third step, `/explore` Explore freely ([ADR 0007](adr/0007-hash-routing.md)). The store follows the system the URL names. |
 
 ## What downloads when
 
@@ -109,6 +109,12 @@ Explore freely lists what `explain` says, most serious first, and offers a fix b
 - **Try it yourself**: a link that opens Explore freely on that night, following this journey, with the fixes to try named (the same fixes the panel beside the diagram offers, from `sim/fixes.ts`).
 
 Each step says what the diagram shows: which parts are lit, which calls are drawn and which one is being explained, and the scenario it runs.
+
+### Hand-written courses
+
+A system can have a hand-written course instead of lessons made from its data. The fundamentals have one, and so does the ride-hailing app: 14 lessons in `src/systems/rideHailing/`, from the problem and its numbers through deep dives (finding drivers, one ride per driver, surge, charging exactly once) to an interview walkthrough. `core.ts` there is the design; `rideHailingSystem` adds the simpler designs the lessons compare (ids starting `pb-`, `gr-`, `nd-`, `lu-`, `mt-`) and switches their journeys off on every evening, so Explore freely shows the design as it runs.
+
+A step can link to the fundamentals lessons it builds on (`see`, shown as “Learn the idea”, with titles from the catalog), and raise one journey's traffic on its own (`more` in its conditions). When the site is built, `learn/checkCourse.ts` checks every step: each part, journey and lesson it names must exist, and each journey it draws must be running under its conditions.
 
 ### The fundamentals: a hand-written course
 

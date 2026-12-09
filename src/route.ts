@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { outlines } from '@/systems';
 
 /**
- * Which page you're on, kept in the URL's hash (#/ride-hailing/learn/request-ride/3),
+ * Which page you're on, kept in the URL's hash (#/ride-hailing/learn/nearby-drivers/3),
  * so links, bookmarks and the back button work on any static host, from any
  * folder, with no server to send every path to the app (ADR 0007).
  */
@@ -33,8 +33,10 @@ export function parseRoute(hash: string): Route {
 
 	if (section === 'explore') return at({ kind: 'explore' });
 	const lessons = system.lessons;
-	const lessonId = section === 'learn' && lessons.includes(target ?? '') ? target! : lessons[0]!;
-	const n = Number(step);
+	const known = section === 'learn' && lessons.includes(target ?? '');
+	const lessonId = known ? target! : lessons[0]!;
+	// a step only means something in the lesson it was written for
+	const n = known ? Number(step) : 0;
 	return at({ kind: 'learn', lessonId, step: Number.isInteger(n) && n > 1 ? n - 1 : 0 });
 }
 

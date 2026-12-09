@@ -52,6 +52,8 @@ export type LessonStep = {
 	example?: { says: string; data: [string, string][] };
 	/** The choices side by side, and when each one fits. */
 	compare?: { title: string; rows: [string, string][] };
+	/** Fundamentals lessons that teach the ideas this step uses, by id. */
+	see?: string[];
 	/** The part this step is about, to read more on. */
 	about?: string;
 	/** Where to go from the last step. */

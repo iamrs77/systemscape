@@ -8,6 +8,7 @@ import { architectureTerms } from './architecture';
 import { securityTerms } from './security';
 import { shippingTerms } from './shipping';
 import { wholeSystemsTerms } from './whole-systems';
+import { rideHailingTerms } from './ride-hailing';
 
 /** Each track's own words, added to the shared glossary. */
 export const trackTerms = [
@@ -21,4 +22,5 @@ export const trackTerms = [
 	...securityTerms,
 	...shippingTerms,
 	...wholeSystemsTerms,
+	...rideHailingTerms,
 ];

@@ -26,9 +26,11 @@ export function Inspector({ componentId }: { componentId: string }) {
 	const setCut = useApp((s) => s.setCut);
 	const component = system.components.find((c) => c.id === componentId);
 	if (!component || !state) return null;
-	// a load balancer choosing between copies: how it chooses can be changed
-	const picks = system.journeys.some((j) =>
-		j.hops.some((h) => h.pick && h.from === component.id),
+	// a load balancer choosing between copies: how it chooses can be changed. Only
+	// journeys that are running count: a lesson’s switched-off designs don’t
+	const picks = system.journeys.some(
+		(j) =>
+			(journeys[j.id]?.rps ?? 0) > 0 && j.hops.some((h) => h.pick && h.from === component.id),
 	);
 	const rule = input.balancing?.[component.id] ?? 'round-robin';
 	const slowed = (input.slow?.[component.id] ?? 1) > 1;

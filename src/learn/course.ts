@@ -69,6 +69,8 @@ export type StepSpec = {
 	example?: { says: string; data: Record<string, string> };
 	/** The choices side by side, and when each one fits: “which one when”. */
 	compare?: { title: string; rows: [string, string][] };
+	/** Fundamentals lessons that teach the ideas this step uses, by id: shown as links. */
+	see?: string[];
 };
 
 export type LessonSpec = {
@@ -338,6 +340,7 @@ function stepFrom(system: System, spec: StepSpec): LessonStep {
 			data: Object.entries(spec.example.data),
 		},
 		compare: spec.compare,
+		see: spec.see,
 		result,
 		conditions,
 	};
@@ -376,6 +379,7 @@ function stepsOf(system: System, lesson: LessonSpec): LessonStep[] {
 			timeline: false,
 			example: undefined,
 			compare: undefined,
+			see: undefined,
 			action: {
 				kind: 'explore',
 				label: 'Try it in Explore freely',
