@@ -426,7 +426,7 @@ const sharedTerms: Term[] = [
 		id: 'ledger',
 		term: 'Ledger',
 		meaning:
-			'A careful record of every payment. Money taken from one place is always added to another, so the totals match and mistakes show up.',
+			'A record of every change, only ever added to, so any total can be explained and checked. For money, every amount taken from one place is added to another, so the totals match and mistakes show up.',
 		like: 'A shopkeeper’s account book, where all money in and out is written down.',
 		forms: ['ledger', 'ledgers'],
 	},

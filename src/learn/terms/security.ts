@@ -311,7 +311,7 @@ export const securityTerms: Term[] = [
 		id: 'in-transit',
 		term: 'Encryption in transit',
 		meaning: 'Encrypting data while it travels between computers, with TLS.',
-		forms: ['encryption in transit', 'in transit'],
+		forms: ['encryption in transit', 'encrypted in transit'],
 	},
 	{
 		id: 'at-rest',

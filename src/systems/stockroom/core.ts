@@ -5,9 +5,10 @@ const REPO = 'https://github.com/iamrs77/stockroom';
 /**
  * Stockroom, an open-source inventory app for small shops, drawn from its own
  * code and documentation: the real parts, flows and failure handling. The
- * traffic numbers are illustrative, for its free hosting.
+ * traffic numbers are illustrative, for its free hosting. Its course is in
+ * this folder, added by `withCourse` in index.ts.
  */
-export const stockroom: SystemInput = {
+export const stockroomDesign: SystemInput = {
 	id: 'stockroom',
 	name: 'Stockroom',
 	tagline:
@@ -54,7 +55,7 @@ export const stockroom: SystemInput = {
 	decisions: [
 		{
 			title: 'One program, split into modules',
-			detail: 'Products, stock, imports, transfers, alerts and webhooks are separate modules, each owning its own routes and data, but they run in one Node program and call each other as plain functions. That’s simpler and faster than separate services. A setting can later run the background work on its own server, with no code changes.',
+			detail: 'Products, stock, imports, transfers, low-stock alerts and webhooks are separate modules, each owning its own routes and data, but they run in one Node program and call each other as plain functions. That’s simpler and faster than separate services. A setting can later run the background work on its own server, with no code changes.',
 		},
 		{
 			title: 'Stock is a ledger, and the database refuses to oversell',
@@ -62,7 +63,7 @@ export const stockroom: SystemInput = {
 		},
 		{
 			title: 'Locks are always taken in the same order',
-			detail: 'A change may need to lock several rows: a transfer, its products, their stock in each store, their alerts. Every part of Stockroom locks them in the same order, so two changes can never each wait for the other forever. That’s called a deadlock. Locking the product first also keeps the low-stock check right when two stores sell the same product at once.',
+			detail: 'A change may need to lock several rows: a transfer, its products, their stock in each store, their low-stock alerts. Every part of Stockroom locks them in the same order, so two changes can never each wait for the other forever. That’s called a deadlock. Locking the product first also keeps the low-stock check right when two stores sell the same product at once.',
 		},
 		{
 			title: 'Each business only ever sees its own data',
@@ -78,11 +79,11 @@ export const stockroom: SystemInput = {
 		},
 		{
 			title: 'Imports run in the background, in chunks',
-			detail: 'An uploaded file is saved and queued in about a quarter of a second. A worker applies it 1,000 rows at a time, saving a checkpoint with each chunk. In a test, the worker was killed at 32,000 of 100,000 rows. It carried on from the checkpoint about a minute later, and every one of its 197,463 stock changes matched the history exactly.',
+			detail: 'Even a 100,000-row file is saved and queued in about a quarter of a second. A worker applies it 1,000 rows at a time, saving a checkpoint with each chunk. In a test, the worker was killed at 32,000 of 100,000 rows. It carried on from the checkpoint about a minute later, and every one of its 197,463 stock changes matched the history exactly.',
 		},
 		{
 			title: 'Events are written with the change',
-			detail: 'A low-stock alert is saved in an outbox in the same transaction as the sale that caused it, so it exists exactly when the sale does. A relay sends it on later as a signed webhook, retrying for about 20 minutes if the shop’s system doesn’t answer.',
+			detail: 'When a sale takes a product low, a low-stock alert is opened and its event saved in an outbox, in the same transaction as the sale, so the event exists exactly when the sale does. A relay sends it on later as a signed webhook, retrying for about 20 minutes if the shop’s system doesn’t answer.',
 		},
 		{
 			title: 'Lists stay fast at 100,000 products',
@@ -179,7 +180,7 @@ export const stockroom: SystemInput = {
 			kind: 'service',
 			layer: 'services',
 			summary:
-				'Takes in uploaded spreadsheets, queues them, and streams their progress to the browser.',
+				'Takes in uploaded spreadsheets, queues them, and passes their progress to the browser as it happens.',
 			why: 'A big file takes far longer to apply than a request should. The upload is answered at once, and the work happens later.',
 			onFailure: 'New files can’t be uploaded. Imports already queued carry on.',
 			scaling: 'It’s a module in the same program as the API, so it grows with it.',
@@ -227,7 +228,7 @@ export const stockroom: SystemInput = {
 			summary:
 				'Sends each event to the business’s system as a signed web request, and tries again with longer waits if it fails.',
 			why: 'The business’s system may be slow or down. Retrying in the background keeps that from slowing anyone in the shop.',
-			onFailure: 'Alerts arrive late. Everything in the shops carries on.',
+			onFailure: 'Low-stock alerts arrive late. Everything in the shops carries on.',
 			scaling: 'It runs in the same program for now, and can move to its own server.',
 			capacityPerInstance: 20,
 			instances: 1,
@@ -244,7 +245,7 @@ export const stockroom: SystemInput = {
 			onFailure:
 				'Nothing works until it’s back. But nothing is ever half saved: every change either happened completely or not at all.',
 			scaling:
-				'On the free plan it’s small, and it sleeps when nobody’s using it. When it gets busy, the first step is a read-only copy for the lists.',
+				'On the free plan it’s small, and it sleeps when nobody’s using it. When it gets busy, the first step is a read copy for the lists.',
 			capacityPerInstance: 300,
 			instances: 1,
 			latencyMs: 4,
@@ -273,7 +274,7 @@ export const stockroom: SystemInput = {
 				'The business’s own system, at a web address it gave Stockroom, which wants to hear about low stock and transfers.',
 			why: 'A shop may reorder automatically, or tell its staff. Stockroom tells it when something happens.',
 			onFailure:
-				'Alerts can’t be delivered. They’re tried again for about 20 minutes, then marked failed. Nothing in the shops is held up.',
+				'Low-stock alerts can’t be delivered. They’re tried again for about 20 minutes, then marked failed. Nothing in the shops is held up.',
 			scaling: 'It belongs to the business, so we can’t make it bigger.',
 			capacityPerInstance: 20,
 			instances: 1,
@@ -376,7 +377,7 @@ export const stockroom: SystemInput = {
 					to: 'postgres',
 					label: 'Change the count and the history together',
 					example: {
-						says: 'In one transaction: the count goes from 2 to 0, the sale is added to the history, and a low-stock alert is saved in the outbox. The other till’s sale waits, then is refused, because the count can’t go below zero.',
+						says: 'In one transaction: the count goes from 2 to 0, and the sale is added to the history. Honey across all three stores is now 6, its reorder point, so a low-stock alert is opened and its event saved in the outbox. The other till’s sale waits, then is refused, because the count can’t go below zero.',
 						data: { 'count after': '0', history: '+1 row', outbox: 'stock.low' },
 					},
 				},
@@ -385,7 +386,7 @@ export const stockroom: SystemInput = {
 					to: 'outbox-relay',
 					label: 'Wake the relay',
 					example: {
-						says: 'Only when an alert was saved: the relay is nudged to send it now, rather than at its next sweep.',
+						says: 'After every stock change, the relay is nudged. This time it finds a stock.low event, and sends it now rather than at its next sweep.',
 						data: { event: 'stock.low', product: 'HNY-500' },
 					},
 					mode: 'async',
@@ -425,9 +426,9 @@ export const stockroom: SystemInput = {
 				{
 					from: 'webhook-sender',
 					to: 'webhook-endpoint',
-					label: 'Send the signed alert',
+					label: 'Send the signed message',
 					example: {
-						says: 'The alert is sent with a signature, so the business can check it really came from Stockroom.',
+						says: 'The message is sent with a signature, so the business can check it really came from Stockroom.',
 						data: { event: 'stock.low', product: 'HNY-500', answer: '200 OK' },
 					},
 					mode: 'async',
@@ -444,16 +445,18 @@ export const stockroom: SystemInput = {
 			rps: 0.02,
 			person: 'Priya',
 			scenario: 'worker-killed',
-			story: 'Priya has counted every shelf in all three stores. She uploads the spreadsheet: 10,000 rows.',
+			story: 'Priya has counted every shelf in all three stores. She uploads the spreadsheet: 2,000 rows, one for each product, with a column for each store’s count.',
 			hops: [
 				{
 					from: 'web-app',
 					to: 'api',
-					label: 'Upload 10,000 rows',
+					label: 'Upload 2,000 rows',
 					example: {
 						says: 'Priya’s browser sends the whole file.',
-						data: { file: 'stock-count-june.xlsx', rows: '10,000' },
+						data: { file: 'weekly-count.xlsx', rows: '2,000' },
 					},
+					// sending the file itself, about 120 KB (a 6 MB, 100,000-row file was answered in about 280 ms)
+					travelMs: 30,
 				},
 				{
 					from: 'api',
@@ -461,7 +464,7 @@ export const stockroom: SystemInput = {
 					label: 'Take in the file',
 					example: {
 						says: 'The imports module checks it’s not the same file already running. A double-click gets the same import, not a second one.',
-						data: { file: 'stock-count-june.xlsx', answer: 'new import' },
+						data: { file: 'weekly-count.xlsx', answer: 'new import' },
 					},
 				},
 				{
@@ -478,7 +481,7 @@ export const stockroom: SystemInput = {
 					to: 'redis',
 					label: 'Queue the import',
 					example: {
-						says: 'A job is queued for a worker. If Redis doesn’t answer within 3 seconds, Priya gets her answer anyway, and a sweep queues the job once Redis is back. Normally, the whole upload is answered in about a quarter of a second.',
+						says: 'A job is queued for a worker. If Redis doesn’t answer within 3 seconds, Priya gets her answer anyway, and a sweep queues the job once Redis is back. Normally, even a 100,000-row upload is answered in about a quarter of a second.',
 						data: { job: 'IMP-0118' },
 					},
 					optional: true,
@@ -499,10 +502,10 @@ export const stockroom: SystemInput = {
 					label: 'Apply 1,000 rows and the checkpoint',
 					example: {
 						says: 'Each chunk of rows and the checkpoint saying how far it got are saved together. Bad rows are skipped and reported, not fatal.',
-						data: { rows: '4,001 to 5,000', checkpoint: '5,000', skipped: '2' },
+						data: { rows: '1,001 to 2,000', checkpoint: '2,000', skipped: '2' },
 					},
 					mode: 'async',
-					calls: 10,
+					calls: 2,
 				},
 				{
 					from: 'import-worker',
@@ -510,21 +513,21 @@ export const stockroom: SystemInput = {
 					label: 'Publish progress',
 					example: {
 						says: 'After each chunk, the worker publishes how far it’s got.',
-						data: { done: '5,000 of 10,000' },
+						data: { done: '1,000 of 2,000' },
 					},
 					mode: 'async',
-					calls: 10,
+					calls: 2,
 				},
 				{
 					from: 'redis',
 					to: 'imports',
-					label: 'Stream it to the browser',
+					label: 'Pass it to the browser',
 					example: {
 						says: 'The imports module passes the progress on to Priya’s open page, and the bar moves.',
 						data: { done: '50%' },
 					},
 					mode: 'async',
-					calls: 10,
+					calls: 2,
 				},
 			],
 		},
@@ -533,10 +536,11 @@ export const stockroom: SystemInput = {
 			name: 'Receive a transfer',
 			description:
 				'A store receives stock sent from another store. What arrived is added, anything missing is noted, and pressing Receive twice adds the stock only once.',
-			rps: 1,
+			// a few transfers a day for each business
+			rps: 0.05,
 			person: 'Sameer',
 			scenario: 'redis-down',
-			story: 'A van brings 20 jars of honey from the Fort Kochi store to MG Road. Sameer counts them: 18 arrived.',
+			story: 'A van brings 20 bags of rice from the Fort Kochi store to MG Road. Sameer counts them: 18 arrived.',
 			hops: [
 				{
 					from: 'web-app',
@@ -564,7 +568,7 @@ export const stockroom: SystemInput = {
 					to: 'postgres',
 					label: 'Add what arrived, and the event, together',
 					example: {
-						says: 'In one transaction: 18 jars are added at MG Road, 2 are recorded as missing, and a “transfer received” event goes in the outbox.',
+						says: 'In one transaction: 18 bags are added at MG Road, 2 are recorded as missing, and a “transfer received” event goes in the outbox.',
 						data: { added: '18', missing: '2', outbox: 'transfer.received' },
 					},
 				},
