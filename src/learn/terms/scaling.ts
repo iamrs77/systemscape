@@ -200,7 +200,7 @@ export const scalingTerms: Term[] = [
 		term: 'Origin shield',
 		meaning:
 			'A layer of a CDN between its edge locations and the origin, so the origin is asked once for each file, not once by every location.',
-		forms: ['origin shield', 'tiered cache', 'shielding'],
+		forms: ['origin shield', 'tiered cache', 'shielding', 'shield'],
 	},
 	{
 		id: 'edge-function',

@@ -112,7 +112,7 @@ Each step says what the diagram shows: which parts are lit, which calls are draw
 
 ### Hand-written courses
 
-A system can have a hand-written course instead of lessons made from its data. The fundamentals have one, and so does the ride-hailing app: 14 lessons in `src/systems/rideHailing/`, from the problem and its numbers through deep dives (finding drivers, one ride per driver, surge, charging exactly once) to an interview walkthrough. `core.ts` there is the design; `rideHailingSystem` adds the simpler designs the lessons compare (ids starting `pb-`, `gr-`, `nd-`, `lu-`, `mt-`) and switches their journeys off on every evening, so Explore freely shows the design as it runs.
+A system can have a hand-written course instead of lessons made from its data. The fundamentals have one, and so do the ride-hailing app and the video streaming app: 14 lessons each, in `src/systems/rideHailing/` and `src/systems/videoStreaming/`, from the problem and its numbers through deep dives (finding drivers and one ride per driver; the CDN, encoding and adaptive bit rate) to an interview walkthrough. In each folder, `core.ts` is the design, and `withCourse` (`src/systems/withCourse.ts`) adds the simpler designs the lessons compare, with ids starting with the lesson file's prefix, and switches their journeys off on every evening, so Explore freely shows the design as it runs.
 
 A step can link to the fundamentals lessons it builds on (`see`, shown as “Learn the idea”, with titles from the catalog), and raise one journey's traffic on its own (`more` in its conditions). When the site is built, `learn/checkCourse.ts` checks every step: each part, journey and lesson it names must exist, and each journey it draws must be running under its conditions.
 

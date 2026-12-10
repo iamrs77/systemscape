@@ -1,5 +1,5 @@
 import type { Conditions } from '@/sim/scenario';
-import type { CourseModule } from './core';
+import type { CourseModule } from '../withCourse';
 import { rain } from './shared';
 
 /**

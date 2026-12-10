@@ -1,4 +1,3 @@
-import type { LessonSpec } from '@/learn/course';
 import type { SystemInput } from '@/model/schema';
 
 /**
@@ -6,9 +5,9 @@ import type { SystemInput } from '@/model/schema';
  * in public talks and posts: the design as it runs. Traffic numbers are for
  * a busy evening across the country; they're illustrative, chosen so the
  * trade-offs show. The course (the other files here) adds the simpler
- * designs its lessons compare, switched off on every evening.
+ * designs its lessons compare (see withCourse).
  */
-const design: SystemInput = {
+export const rideHailingDesign: SystemInput = {
 	id: 'ride-hailing',
 	name: 'Ride-hailing app',
 	tagline:
@@ -1204,37 +1203,3 @@ const design: SystemInput = {
 		},
 	],
 };
-
-/** A part of the course: some lessons, and the parts and journeys only they use. */
-export type CourseModule = {
-	lessons: LessonSpec[];
-	/** Parts only these lessons use, with ids starting with the module's prefix. */
-	parts?: SystemInput['components'];
-	/** Journeys only these lessons use: switched off on every evening, so Explore freely shows the design as it runs. */
-	journeys?: SystemInput['journeys'];
-};
-
-/** A track of the course, made of one or more modules. */
-export type TrackPlan = { id: string; name: string; tagline: string; modules: CourseModule[] };
-
-/** The design, with its hand-written course and the parts and journeys the lessons add. */
-export function rideHailingSystem(tracks: TrackPlan[]): SystemInput {
-	const modules = tracks.flatMap((t) => t.modules);
-	const extra = modules.flatMap((m) => m.journeys ?? []);
-	const off = Object.fromEntries(extra.map((j) => [j.id, 0]));
-	return {
-		...design,
-		components: [...design.components, ...modules.flatMap((m) => m.parts ?? [])],
-		journeys: [...design.journeys, ...extra],
-		presets: design.presets.map((p) => ({
-			...p,
-			journeyTraffic: { ...p.journeyTraffic, ...off },
-		})),
-		course: tracks.map((t) => ({
-			id: t.id,
-			name: t.name,
-			tagline: t.tagline,
-			lessons: t.modules.flatMap((m) => m.lessons),
-		})),
-	};
-}

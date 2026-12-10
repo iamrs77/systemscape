@@ -460,7 +460,7 @@ const sharedTerms: Term[] = [
 		meaning:
 			'The app picks a sharper or smaller version of the next few seconds to suit the internet speed right now. So a slow moment makes the picture softer, not stop.',
 		like: 'A driver changing gear on a hill, instead of stalling.',
-		forms: ['adaptive streaming'],
+		forms: ['adaptive streaming', 'adaptive bit rate', 'adaptive bitrate'],
 	},
 	{
 		id: 'file-storage',
@@ -476,7 +476,7 @@ const sharedTerms: Term[] = [
 		meaning:
 			'Adding copies before a big event, because autoscaling can’t add them fast enough once everyone arrives at once.',
 		like: 'Opening every ticket counter before the match ends, not after the crowd arrives.',
-		forms: ['scaling ahead', 'scale ahead', 'ahead of time', 'pre-scaling'],
+		forms: ['scaling ahead', 'scale ahead', 'pre-scaling'],
 	},
 	{
 		id: 'buffer',

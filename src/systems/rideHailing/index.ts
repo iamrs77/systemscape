@@ -1,4 +1,5 @@
-import { rideHailingSystem } from './core';
+import { withCourse } from '../withCourse';
+import { rideHailingDesign } from './core';
 import { correct } from './correct';
 import { finding } from './finding';
 import { growing } from './growing';
@@ -7,7 +8,7 @@ import { together } from './together';
 import { trouble } from './trouble';
 
 /** The ride-hailing app, with its course: the problem, the design growing, the hard problems, what breaks. */
-export const rideHailing = rideHailingSystem([
+export const rideHailing = withCourse(rideHailingDesign, [
 	{
 		id: 'problem',
 		name: 'The problem',

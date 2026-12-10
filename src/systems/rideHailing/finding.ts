@@ -1,6 +1,6 @@
 import type { Conditions } from '@/sim/scenario';
 import type { SystemInput } from '@/model/schema';
-import type { CourseModule } from './core';
+import type { CourseModule } from '../withCourse';
 import { friday } from './shared';
 
 /**

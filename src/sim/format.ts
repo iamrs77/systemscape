@@ -1,5 +1,6 @@
 /** Requests per second: 250/s, 1.5k/s, 25k/s. */
 export function formatRps(rps: number) {
+	if (rps >= 999_500) return `${(rps / 1_000_000).toFixed(1).replace(/.0$/, '')}M/s`;
 	if (rps >= 9_950) return `${Math.round(rps / 1000)}k/s`;
 	if (rps >= 1000) return `${(rps / 1000).toFixed(1).replace(/\.0$/, '')}k/s`;
 	if (rps >= 10 || rps === 0) return `${Math.round(rps)}/s`;

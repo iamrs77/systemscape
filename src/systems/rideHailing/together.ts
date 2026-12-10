@@ -1,4 +1,4 @@
-import type { CourseModule } from './core';
+import type { CourseModule } from '../withCourse';
 
 /** Putting it together: the whole design, the way you'd present it in a 45-minute interview. */
 

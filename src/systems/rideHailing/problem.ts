@@ -1,4 +1,4 @@
-import type { CourseModule } from './core';
+import type { CourseModule } from '../withCourse';
 
 /**
  * The problem: what the app must do, and how big the job is. The whole

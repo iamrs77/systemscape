@@ -2,10 +2,12 @@ import type { SystemInput } from '@/model/schema';
 
 /**
  * A video streaming app, simplified, based on what Netflix and Hotstar have
- * shared in public posts and talks. Traffic numbers are for one country on
- * an ordinary evening; they're illustrative, chosen so the trade-offs show.
+ * shared in public posts and talks: the design as it runs. Traffic numbers
+ * are for one country on an ordinary evening; they're illustrative, chosen
+ * so the trade-offs show. The course (the other files here) adds the simpler
+ * designs its lessons compare (see withCourse).
  */
-export const videoStreaming: SystemInput = {
+export const videoStreamingDesign: SystemInput = {
 	id: 'video-streaming',
 	name: 'Video streaming app',
 	tagline:
@@ -72,15 +74,15 @@ export const videoStreaming: SystemInput = {
 		},
 		{
 			title: 'A live match is made into pieces as it happens',
-			detail: 'A live encoder turns every couple of seconds of the match into pieces in each version, and the CDN fetches them. Everyone watching asks for the same newest piece at the same moment, so the CDN answers almost all of them. Making each piece takes a moment, which is why the stream is a few seconds behind the stadium.',
+			detail: 'A live encoder turns every couple of seconds of the match into pieces in each version, and the CDN fetches them. Everyone watching asks for the same newest piece at the same moment, so the CDN answers almost all of them. Each piece takes a moment to make, and the app keeps a few pieces in hand, so viewers see the match several seconds after the stadium.',
 		},
 		{
 			title: 'When recommendations fail, show popular titles instead',
-			detail: 'Netflix wraps each call to another service so that, when it keeps failing, calls stop and a fallback is used. For the home screen, the fallback is rows that aren’t personal, like what’s popular. It’s less useful, but people can still pick something to watch.',
+			detail: 'Netflix wraps each call to another service so that, when it keeps failing, calls stop and a fallback is used. For the home screen, the fallback is a home screen that isn’t personal: popular titles, new arrivals. It’s less useful, but people can still pick something to watch.',
 		},
 		{
 			title: 'Watch history is written far more than it’s read',
-			detail: 'Every viewer’s app saves how far they’ve got every few seconds, but the history is only read when someone starts watching. Netflix found about nine writes for every read. So the history lives in a database built for lots of writes, split into shards by viewer.',
+			detail: 'Every viewer’s app saves how far they’ve got about every 40 seconds, but the history is only read when someone starts watching, or for the “Continue watching” titles. Netflix found about nine writes for every read. So the history lives in a database built for lots of writes, split into shards by viewer.',
 		},
 		{
 			title: 'Search has its own index',
@@ -88,7 +90,7 @@ export const videoStreaming: SystemInput = {
 		},
 		{
 			title: 'Scale up before the big match',
-			detail: 'For a cricket final, tens of millions open the app in the last few minutes before the first ball. Hotstar had about 59 million people watching the 2023 World Cup final at once. That rush comes too fast for autoscaling, so Hotstar adds servers ahead of time, and tests with pretend crowds before the day.',
+			detail: 'For a big cricket match, millions open the app in the last few minutes before the first ball. Hotstar had about 59 million people watching the 2023 World Cup final at once. That rush comes too fast for autoscaling, so Hotstar adds servers before the match, and tests with pretend crowds before the day.',
 		},
 	],
 	rows: {
@@ -158,7 +160,7 @@ export const videoStreaming: SystemInput = {
 			kind: 'cdn',
 			layer: 'edge',
 			summary:
-				'Video servers close to viewers, many inside their internet provider’s building. They keep copies of the films, so almost all the video comes from nearby.',
+				'Video servers close to viewers, many inside their internet provider’s building. They keep the films watched nearby, so almost all the video comes from close by.',
 			why: 'Sending every piece of video from one place would be slow and very costly. From next door, it starts fast and doesn’t clog up the internet.',
 			onFailure:
 				'Every piece of video has to come from the main video storage, far away. It can’t keep up, so films buffer and stop.',
@@ -178,11 +180,11 @@ export const videoStreaming: SystemInput = {
 				'Knows every film and show: its title, pictures, episodes, and which countries can watch it.',
 			why: 'Every screen of the app shows titles, so many parts need the same facts about them.',
 			onFailure:
-				'The home screen can’t fill in its rows, so viewers see empty or broken screens.',
+				'The home screen can’t fill in its rows of titles, so viewers see empty or broken screens.',
 			scaling:
 				'It autoscales. Most of what it reads comes from the catalogue cache, so each copy can answer a lot.',
 			capacityPerInstance: 5_000,
-			instances: 6,
+			instances: 8,
 			maxInstances: 60,
 			latencyMs: 10,
 		},
@@ -207,11 +209,11 @@ export const videoStreaming: SystemInput = {
 			kind: 'service',
 			layer: 'services',
 			summary:
-				'Picks the rows on each viewer’s home screen, like “Because you watched…”, from what they’ve watched before.',
+				'Picks the rows of titles on each viewer’s home screen, like “Because you watched…”, from what they’ve watched before.',
 			why: 'There are thousands of titles. Good picks help people find something to watch quickly.',
 			onFailure:
 				'The home screen shows popular titles instead of personal ones. It’s less useful, but it still works.',
-			scaling: 'It autoscales. Picking rows is heavy work, so it needs many copies.',
+			scaling: 'It autoscales. Picking personal rows is heavy work, so it needs many copies.',
 			capacityPerInstance: 2_500,
 			instances: 12,
 			maxInstances: 60,
@@ -224,10 +226,10 @@ export const videoStreaming: SystemInput = {
 			layer: 'services',
 			summary:
 				'When someone presses play, it checks they’re allowed to watch, picks the nearest video servers that have the film, and sends back their addresses.',
-			why: 'Someone has to decide, for each viewer, which version to start with and which nearby server to fetch it from.',
+			why: 'Someone has to decide, for each viewer, which versions their device can play, and which nearby servers to fetch them from.',
 			onFailure: 'Nobody can start a film. Films already playing keep going.',
 			scaling:
-				'It autoscales, but a new copy takes a few minutes to start. That’s too slow when millions press play at once.',
+				'It autoscales, but a new copy takes a minute or more to start. That’s too slow when millions press play at once.',
 			capacityPerInstance: 1_500,
 			instances: 4,
 			maxInstances: 60,
@@ -286,7 +288,7 @@ export const videoStreaming: SystemInput = {
 			kind: 'queue',
 			layer: 'async',
 			summary:
-				'A waiting list of encoding jobs. Each new film becomes many jobs, one for each version and piece that’s needed.',
+				'A waiting list of encoding jobs. Each new film becomes many jobs: one for each version of each chunk, a few minutes of film.',
 			why: 'Encoding takes far longer than an upload. Jobs wait here, so the content team doesn’t have to.',
 			onFailure:
 				'New films can’t be prepared. Viewers don’t notice, because what’s already ready keeps playing.',
@@ -367,9 +369,9 @@ export const videoStreaming: SystemInput = {
 			layer: 'data',
 			summary:
 				'Every viewer’s place in every title, split into shards by viewer. It’s written far more often than it’s read.',
-			why: 'Millions of apps save their place every few seconds. This database is built to take that many writes.',
+			why: 'Millions of apps save their place about every 40 seconds. This database is built to take that many writes.',
 			onFailure:
-				'Places stop being saved, so films restart from where they were last saved. Watching carries on.',
+				'Places stop being saved, and plays start from the beginning. Watching carries on.',
 			scaling:
 				'It’s split into shards. Adding a shard is planned ahead, not done automatically.',
 			capacityPerInstance: 20_000,
@@ -382,8 +384,8 @@ export const videoStreaming: SystemInput = {
 			kind: 'storage',
 			layer: 'data',
 			summary:
-				'Every version of every film, in pieces a few seconds long, kept safely, and the newest pieces of every live match. The CDN copies from here.',
-			why: 'There has to be one complete, safe copy of everything. The CDN only keeps what’s popular nearby.',
+				'Every version of every film, in pieces a few seconds long, kept safely, and the newest pieces of every live match. The CDN fetches from here.',
+			why: 'There has to be one complete, safe store of everything. The CDN only keeps what’s popular nearby.',
 			onFailure:
 				'New films can’t be saved, and the CDN can’t fetch what it doesn’t have. Popular films still play from the CDN.',
 			scaling:
@@ -464,7 +466,7 @@ export const videoStreaming: SystemInput = {
 					label: 'Read them from memory',
 					example: {
 						says: 'Almost every title is already in the catalogue cache.',
-						data: { answer: '40 titles, 39 from memory' },
+						data: { answer: '40 titles, all from memory' },
 					},
 				},
 				{
@@ -553,7 +555,7 @@ export const videoStreaming: SystemInput = {
 			rps: 2_000,
 			person: 'Meera',
 			scenario: 'final',
-			story: 'Meera picks a film and presses play. She expects it to start in a second or two.',
+			story: 'Meera picks episode 3 of The Long Monsoon and presses play. She expects it to start in a second or two.',
 			hops: [
 				{
 					from: 'viewer-app',
@@ -581,7 +583,7 @@ export const videoStreaming: SystemInput = {
 						says: 'The playback service checks Meera’s plan includes this film in India, and picks the nearest video servers that have it.',
 						data: {
 							title: 'The Long Monsoon',
-							answer: '3 nearby video servers, 8 versions to choose from',
+							answer: '3 nearby video servers, 9 versions to choose from',
 						},
 					},
 				},
@@ -590,8 +592,8 @@ export const videoStreaming: SystemInput = {
 					to: 'history-service',
 					label: 'Find where she stopped',
 					example: {
-						says: 'Meera watched 41 minutes of this film last week, so it can start from there.',
-						data: { viewer: 'Meera', answer: 'start at 41:12' },
+						says: 'Meera watched 23 minutes of this episode last week, so it can start from there.',
+						data: { viewer: 'Meera', answer: 'start at 23:14' },
 					},
 					optional: true,
 				},
@@ -601,8 +603,10 @@ export const videoStreaming: SystemInput = {
 					label: 'Read her place',
 					example: {
 						says: 'Her place is read from the watch history database.',
-						data: { viewer: 'Meera', title: 'The Long Monsoon', answer: '41:12' },
+						data: { viewer: 'Meera', title: 'The Long Monsoon', answer: '23:14' },
 					},
+					// the resume point is an extra: without it, the video starts from the beginning
+					optional: true,
 				},
 				{
 					from: 'viewer-app',
@@ -611,8 +615,8 @@ export const videoStreaming: SystemInput = {
 					example: {
 						says: 'The TV fetches the first piece of video from a server in her internet provider’s building, a few kilometres away. Nothing is ready yet, so Meera waits for this one.',
 						data: {
-							piece: '4 seconds, from 41:12',
-							version: '1080p',
+							piece: '4 seconds, from 23:14',
+							version: '480p, to start fast',
 							from: 'CDN, Pune',
 						},
 					},
@@ -742,7 +746,7 @@ export const videoStreaming: SystemInput = {
 			id: 'live-feed',
 			name: 'Send the live match',
 			description:
-				'The broadcaster sends the live picture from the ground. The live encoder makes it into pieces in every version, and saves them for the CDN. Making each piece takes a moment, so viewers see the match a few seconds late.',
+				'The broadcaster sends the live picture from the ground. The live encoder makes it into pieces in every version, and saves them for the CDN. Each piece takes a moment to make, and apps keep a few in hand, so viewers see the match several seconds late.',
 			rps: 2,
 			person: 'the broadcaster',
 			scenario: 'live-down',
@@ -762,7 +766,7 @@ export const videoStreaming: SystemInput = {
 					to: 'video-storage',
 					label: 'Save every version',
 					example: {
-						says: 'The live encoder makes 8 versions of those 2 seconds, from small to sharp, and saves them. The CDN fetches them from here.',
+						says: 'The live encoder makes every version of those 2 seconds, from small to sharp, and saves them. The CDN fetches them from here.',
 						data: { versions: '8', piece: '2 seconds, 1:58:14 pm' },
 					},
 					calls: 8,
@@ -820,8 +824,8 @@ export const videoStreaming: SystemInput = {
 					to: 'encode-queue',
 					label: 'Add the encoding jobs',
 					example: {
-						says: 'The episode becomes many jobs: 12 versions, each in hundreds of pieces. Kabir doesn’t wait for them.',
-						data: { versions: '12', jobs: 'about 1,200' },
+						says: 'The episode becomes many jobs: 9 versions in 2 codecs, each in chunks of a few minutes. Kabir doesn’t wait for them.',
+						data: { versions: '9 × 2 codecs', jobs: 'about 300' },
 					},
 					mode: 'async',
 				},
@@ -831,7 +835,7 @@ export const videoStreaming: SystemInput = {
 					label: 'Hand out the next job',
 					example: {
 						says: 'Each free copy of the encoder takes the next job from the front of the queue.',
-						data: { job: 'version 1080p, piece 418' },
+						data: { job: 'version 1080p, chunk 12 of 17' },
 					},
 					mode: 'async',
 					calls: 40,
@@ -888,7 +892,7 @@ export const videoStreaming: SystemInput = {
 			id: 'final',
 			name: 'Cricket final',
 			description:
-				'India is in the World Cup final. In the last few minutes before the first ball, tens of millions open the app and press play at almost the same moment.',
+				'India is in the World Cup final. In the last few minutes before the first ball, millions open the app and press play at almost the same moment.',
 			traffic: 1,
 			journeyTraffic: { browse: 4, 'press-play': 25, 'watch-live': 40 },
 			sudden: true,
