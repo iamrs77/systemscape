@@ -17,17 +17,18 @@ New to system design? Start with **the fundamentals**: eleven tracks, 66 lessons
 Architecture diagrams are static: they show the boxes, not what happens when Friday night arrives or the cache falls over. Systemscape puts a live model behind the diagram, and walks you through it.
 
 - **Learn the ideas first.** The fundamentals teach one idea per lesson, on a shop app that grows as you go: each step draws only the parts it's about, changes one thing (the traffic, a bigger server, a cache, a second database) and shows the numbers that change with it.
-- **Start with the big picture.** The first lesson goes through the system a row at a time, from the apps at the top to the data at the bottom: what each part is for, and why the design needs it.
-- **Follow a request.** Each journey, like requesting a ride, is a lesson with a step per call: who calls whom, who waits, what's optional or happens in the background, and where the time goes. The diagram zooms in on each call as you go.
-- **See what breaks.** Each lesson ends on a night that shows something new: too much traffic (a sudden rainstorm, New Year's Eve), or a part breaking (the maps, the surge cache, the payment provider). What gets overloaded, how the failure spreads, what keeps working, and how many requests still succeed.
-- **Fix it yourself.** Each lesson ends by opening Explore freely on that night. Push the traffic up, take parts down, switch safety features on and off. Beside the diagram, every problem says what's failing and why, with a fix to try in one click: add copies of what's overloaded, bring back what's down, turn on circuit breakers. Full screen gives the diagram the whole screen, with the side panel there or hidden.
-- **Check the sources.** The design is based on engineering talks and posts, listed with each system, and says plainly that it's a simplified version, not any company's actual system.
+- **Then study real designs.** Each system is a course of hand-written lessons, like a case study: what it must do and the napkin maths, the simplest version and where it breaks, and the design growing a piece at a time. Then deep dives on its hard problems (finding drivers nearby, adaptive bit rate, moving money exactly once, never selling stock that isn't there), each with every option compared, when to choose which, and what the real company did.
+- **Follow one request.** Each course follows one request from tap to answer: a ride, an episode, a ₹20 tea, a sale. Who calls whom, what's sent, who waits, and where the time goes. The diagram zooms in on each call as you go.
+- **See what breaks.** Steps change one thing at a time, like a sudden rainstorm, a slow fraud check or a database going down, and every number comes from running the simulation: what gets overloaded, how the failure spreads, what keeps working, and how many requests still succeed.
+- **Fix it yourself.** Each lesson ends by opening Explore freely under its conditions. Push the traffic up, take parts down, switch safety features on and off. Beside the diagram, every problem says what's failing and why, with a fix to try in one click: add copies of what's overloaded, bring back what's down, turn on circuit breakers. Full screen gives the diagram the whole screen, with the side panel there or hidden.
+- **Practise the interview.** Each course ends with the whole design as a 45-minute interview answer, and the questions you're likely to be asked.
+- **Check the sources.** The designs are based on engineering talks and posts, listed with each system, and say plainly that they're simplified, not any company's actual system. Stockroom is the exception: it's my own app, drawn from its real code and measurements.
 
-![A lesson following a ride request: the diagram zoomed in on the call being explained, and the step's explanation beside it, with what's actually sent](docs/screenshots/overview.webp)
+![A deep dive in the ride-hailing course: the real-time gateway drawn on the diagram, and the ways to keep a phone up to date compared beside it](docs/screenshots/overview.webp)
 
-| What breaks in a sudden rainstorm                                                                                                  | Explore freely, with a fix for each problem                                                        |
-| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| ![A lesson's ending: in a sudden rainstorm, Dispatch is overloaded and half the ride requests fail](docs/screenshots/journey.webp) | ![Explore freely on New Year's Eve, each problem with a fix to try](docs/screenshots/explore.webp) |
+| What breaks in a sudden rainstorm                                                                                      | Explore freely, with a fix for each problem                                                        |
+| ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| ![Rush hour in the rain: Dispatch is overloaded, and about half the ride requests fail](docs/screenshots/journey.webp) | ![Explore freely on New Year's Eve, each problem with a fix to try](docs/screenshots/explore.webp) |
 
 ## How it works
 
