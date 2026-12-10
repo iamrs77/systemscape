@@ -10,6 +10,7 @@ import { shippingTerms } from './shipping';
 import { wholeSystemsTerms } from './whole-systems';
 import { rideHailingTerms } from './ride-hailing';
 import { videoStreamingTerms } from './video-streaming';
+import { upiTerms } from './upi';
 
 /** Each track's own words, added to the shared glossary. */
 export const trackTerms = [
@@ -25,4 +26,5 @@ export const trackTerms = [
 	...wholeSystemsTerms,
 	...rideHailingTerms,
 	...videoStreamingTerms,
+	...upiTerms,
 ];

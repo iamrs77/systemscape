@@ -3,10 +3,12 @@ import type { SystemInput } from '@/model/schema';
 /**
  * A UPI payment app, simplified, seen from the app's side: its own backend,
  * and NPCI and the banks outside it. Based on NPCI's and RBI's published
- * rules and on reporting of real outages. Traffic numbers are illustrative,
- * for one big app on an ordinary day.
+ * rules and on reporting of real outages: the design as it runs. Traffic
+ * numbers are illustrative, for one big app on an ordinary day. The course
+ * (the other files here) adds the simpler designs its lessons compare (see
+ * withCourse).
  */
-export const upiPayments: SystemInput = {
+export const upiPaymentsDesign: SystemInput = {
 	id: 'upi-payments',
 	name: 'UPI payments',
 	tagline:
@@ -65,11 +67,11 @@ export const upiPayments: SystemInput = {
 		},
 		{
 			title: 'Every payment gets its own ID, saved before it’s sent',
-			detail: 'If anything has to be tried again, the same ID goes with it. The banks see they’ve already moved money for that ID, so the money moves only once. This is called being idempotent.',
+			detail: 'Everything about a payment carries its ID. A payment sent twice with the same ID is turned away as a duplicate, so the money can’t move twice; to find out what happened, the app asks about that ID instead of paying again. This is called being idempotent.',
 		},
 		{
 			title: 'No answer means “pending”, not “failed”',
-			detail: 'If the answer doesn’t come back in time, the money may or may not have moved. So the app shows “pending” and asks NPCI later what happened, instead of paying again. After the outage below, NPCI said to wait before asking, at first 90 seconds and later 45 to 60, and to ask no more than 3 times.',
+			detail: 'If the answer doesn’t come back in time, the money may or may not have moved. So the app shows “pending” and asks NPCI later what happened, instead of paying again. After the outage below, NPCI said to wait before asking, at first 90 seconds and later 45 to 60 for some banks, and to ask no more than 3 times in two hours.',
 		},
 		{
 			title: 'Too many status checks once took UPI down',
@@ -81,7 +83,7 @@ export const upiPayments: SystemInput = {
 		},
 		{
 			title: 'Money that leaves but doesn’t arrive must come back',
-			detail: 'If money leaves the payer’s account but can’t be credited to the shop, it has to be returned. The RBI says it must be back by the day after the payment, or the bank pays the customer ₹100 for every day it’s late.',
+			detail: 'If money leaves the payer’s account but can’t be credited, it has to be returned. The RBI says a transfer to a person must be back by the next day, and a payment to a shop within five days. If it’s late, the bank pays the customer ₹100 for every extra day.',
 		},
 		{
 			title: 'Instant for people, settled later between banks',
@@ -89,11 +91,11 @@ export const upiPayments: SystemInput = {
 		},
 		{
 			title: 'Apps reach UPI through partner banks',
-			detail: 'Only banks can connect to NPCI’s switch. So apps like PhonePe and Google Pay, which aren’t banks, send every request through partner banks. Big apps use several, so one bank’s problem doesn’t stop every payment.',
+			detail: 'Apps that aren’t banks, like PhonePe and Google Pay, can’t connect to NPCI’s switch themselves. They send every request through a partner bank. Big apps use several, so one bank’s problem doesn’t stop every payment.',
 		},
 		{
 			title: 'Subscriptions are paid in quiet hours',
-			detail: 'A monthly AutoPay payment, like a ₹199 subscription, doesn’t need to happen at a particular minute. So since August 2025, NPCI runs them only outside the busiest hours, 10 am to 1 pm and 5 pm to 9:30 pm, leaving room for people paying in shops.',
+			detail: 'A monthly AutoPay payment, like a ₹199 subscription, doesn’t need to happen at a particular minute. So since August 2025, NPCI’s rules allow AutoPay charges only outside the busiest hours, 10 am to 1 pm and 5 pm to 9:30 pm, leaving room for people paying in shops.',
 		},
 		{
 			title: 'Festival days are planned for',
@@ -204,7 +206,7 @@ export const upiPayments: SystemInput = {
 			kind: 'database',
 			layer: 'data',
 			summary:
-				'Every payment the app has started, with its ID and what stage it’s at: started, successful, failed or pending.',
+				'Every payment the app has started, with its ID and its state: started, pending, then completed or errored.',
 			why: 'The ID is saved before the payment is sent. If anything goes wrong, the app can always find out what happened to it.',
 			onFailure:
 				'New payments can’t be saved, so they aren’t sent. Nothing is paid without a record.',
@@ -220,7 +222,7 @@ export const upiPayments: SystemInput = {
 			kind: 'external',
 			layer: 'external',
 			summary:
-				'The banks this app reaches UPI through. Apps like PhonePe and Google Pay aren’t banks, so partner banks pass their requests to NPCI.',
+				'The bank this app reaches UPI through. Apps like PhonePe and Google Pay aren’t banks, so a partner bank passes their requests to NPCI.',
 			why: 'Only banks can connect to NPCI’s switch. An app needs a bank to vouch for it.',
 			onFailure:
 				'This app can’t reach UPI at all, though other apps still can. That’s why big apps work with several partner banks.',
@@ -292,8 +294,8 @@ export const upiPayments: SystemInput = {
 					to: 'load-balancer',
 					label: 'Pay ₹20',
 					example: {
-						says: 'Ananya’s app sends the payment, with her PIN locked so only her bank can read it.',
-						data: { from: 'ananya@okhdfc', to: 'raju.tea@okaxis', amount: '₹20' },
+						says: 'Ananya’s app sends the payment, with her PIN locked: our servers can’t read it, and only her bank checks it.',
+						data: { from: 'ananya@okhdfcbank', to: 'raju.tea@okaxis', amount: '₹20' },
 					},
 				},
 				{
@@ -311,7 +313,7 @@ export const upiPayments: SystemInput = {
 					label: 'Start the payment',
 					example: {
 						says: 'The payment service gives this payment its own ID. Everything that happens to it from now on carries this ID.',
-						data: { payment: 'P-73120945', amount: '₹20' },
+						data: { payment: 'PHX7Q2M9K41R', amount: '₹20' },
 					},
 				},
 				{
@@ -320,7 +322,7 @@ export const upiPayments: SystemInput = {
 					label: 'Check it looks safe',
 					example: {
 						says: 'A small amount, to a shop Ananya pays most mornings. Nothing odd here.',
-						data: { payment: 'P-73120945', answer: 'safe' },
+						data: { payment: 'PHX7Q2M9K41R', answer: 'safe' },
 					},
 				},
 				{
@@ -329,7 +331,7 @@ export const upiPayments: SystemInput = {
 					label: 'Save it before sending',
 					example: {
 						says: 'The payment is saved as “started”, with its ID, before any money moves. Then, whatever happens next, the app can find it.',
-						data: { payment: 'P-73120945', status: 'started' },
+						data: { payment: 'PHX7Q2M9K41R', status: 'started' },
 					},
 					retries: 2,
 				},
@@ -339,7 +341,7 @@ export const upiPayments: SystemInput = {
 					label: 'Pass it to a partner bank',
 					example: {
 						says: 'The app isn’t a bank, so it reaches UPI through one of its partner banks.',
-						data: { via: 'partner bank 2 of 3' },
+						data: { via: 'our partner bank, connection 2 of 3' },
 					},
 				},
 				{
@@ -348,7 +350,7 @@ export const upiPayments: SystemInput = {
 					label: 'Send it to NPCI',
 					example: {
 						says: 'The payment goes to NPCI’s switch, which finds the two banks from the UPI IDs.',
-						data: { payment: 'P-73120945', from: 'HDFC Bank', to: 'Axis Bank' },
+						data: { payment: 'PHX7Q2M9K41R', from: 'HDFC Bank', to: 'Axis Bank' },
 					},
 				},
 				{
@@ -375,7 +377,7 @@ export const upiPayments: SystemInput = {
 					label: 'Tell both sides',
 					example: {
 						says: 'Ananya sees a tick on her phone, and the speaker at the stall says “Received twenty rupees”.',
-						data: { payment: 'P-73120945', status: 'successful' },
+						data: { payment: 'PHX7Q2M9K41R', status: 'completed' },
 					},
 					mode: 'async',
 				},
@@ -424,7 +426,7 @@ export const upiPayments: SystemInput = {
 					label: 'Pass it to a partner bank',
 					example: {
 						says: 'The app isn’t a bank, so it reaches UPI through one of its partner banks.',
-						data: { via: 'partner bank 2 of 3' },
+						data: { via: 'our partner bank, connection 2 of 3' },
 					},
 				},
 				{
@@ -432,7 +434,7 @@ export const upiPayments: SystemInput = {
 					to: 'npci',
 					label: 'Find the shop’s bank',
 					example: {
-						says: 'NPCI knows which bank “okaxis” IDs belong to.',
+						says: 'NPCI knows which bank issued “okaxis” IDs, and asks it.',
 						data: { 'UPI ID': 'raju.tea@okaxis', bank: 'Axis Bank' },
 					},
 				},
@@ -490,7 +492,7 @@ export const upiPayments: SystemInput = {
 					label: 'Pass it to a partner bank',
 					example: {
 						says: 'The app isn’t a bank, so it reaches UPI through one of its partner banks.',
-						data: { via: 'partner bank 2 of 3' },
+						data: { via: 'our partner bank, connection 2 of 3' },
 					},
 				},
 				{
@@ -528,8 +530,8 @@ export const upiPayments: SystemInput = {
 					to: 'load-balancer',
 					label: 'Ask about a pending payment',
 					example: {
-						says: 'The app waits about a minute, then asks once what happened. NPCI allows up to 3 asks.',
-						data: { payment: 'P-73120988', status: 'pending', asked: '1 of 3' },
+						says: 'The app waits at least 90 seconds, then asks once what happened. NPCI allows up to 3 asks in two hours.',
+						data: { payment: 'PHX7Q2M9K58T', status: 'pending', asked: '1 of 3' },
 					},
 				},
 				{
@@ -547,7 +549,7 @@ export const upiPayments: SystemInput = {
 					label: 'Look for the answer',
 					example: {
 						says: 'The payment service hasn’t heard back either, so it asks NPCI.',
-						data: { payment: 'P-73120988' },
+						data: { payment: 'PHX7Q2M9K58T' },
 					},
 				},
 				{
@@ -556,7 +558,7 @@ export const upiPayments: SystemInput = {
 					label: 'Pass it to a partner bank',
 					example: {
 						says: 'The app isn’t a bank, so it reaches UPI through one of its partner banks.',
-						data: { via: 'partner bank 2 of 3' },
+						data: { via: 'our partner bank, connection 2 of 3' },
 					},
 				},
 				{
@@ -565,7 +567,10 @@ export const upiPayments: SystemInput = {
 					label: 'Ask NPCI what happened',
 					example: {
 						says: 'NPCI sees every UPI payment, so it knows: the money left Ananya’s bank and reached the shop.',
-						data: { payment: 'P-73120988', answer: 'successful' },
+						data: {
+							payment: 'PHX7Q2M9K58T',
+							answer: 'errored: returned, the shop’s account couldn’t take it',
+						},
 					},
 				},
 				{
@@ -574,7 +579,7 @@ export const upiPayments: SystemInput = {
 					label: 'Save the answer',
 					example: {
 						says: 'When the answer is new, the payment is marked “successful”, so nobody asks again.',
-						data: { payment: 'P-73120988', status: 'successful' },
+						data: { payment: 'PHX7Q2M9K58T', status: 'errored (returned)' },
 					},
 					mode: 'async',
 					// only when the answer has changed: most checks find nothing new
@@ -598,7 +603,7 @@ export const upiPayments: SystemInput = {
 					label: 'Report it couldn’t credit',
 					example: {
 						says: 'The shop’s bank tells NPCI it couldn’t add the money.',
-						data: { payment: 'P-73120988', reason: 'account frozen' },
+						data: { payment: 'PHX7Q2M9K58T', reason: 'account frozen' },
 					},
 				},
 				{
@@ -606,7 +611,7 @@ export const upiPayments: SystemInput = {
 					to: 'payer-bank',
 					label: 'Give the money back',
 					example: {
-						says: 'NPCI tells Ananya’s bank to put the ₹450 back. The RBI says it must be back by the day after the payment.',
+						says: 'NPCI tells Ananya’s bank to put the ₹450 back. For a payment to a shop, the RBI allows five days.',
 						data: { account: '•••• 4417', amount: '₹450', answer: 'returned' },
 					},
 				},
@@ -616,7 +621,7 @@ export const upiPayments: SystemInput = {
 					label: 'Tell the app',
 					example: {
 						says: 'NPCI tells the app the payment failed and the money went back.',
-						data: { payment: 'P-73120988', status: 'returned' },
+						data: { payment: 'PHX7Q2M9K58T', status: 'returned' },
 					},
 					mode: 'async',
 				},
@@ -626,7 +631,7 @@ export const upiPayments: SystemInput = {
 					label: 'Pass it on',
 					example: {
 						says: 'The partner bank passes NPCI’s news to the app.',
-						data: { payment: 'P-73120988', status: 'returned' },
+						data: { payment: 'PHX7Q2M9K58T', status: 'returned' },
 					},
 					mode: 'async',
 				},
@@ -636,7 +641,7 @@ export const upiPayments: SystemInput = {
 					label: 'Mark it returned',
 					example: {
 						says: 'The payment is marked “returned”, so its story is complete.',
-						data: { payment: 'P-73120988', status: 'returned' },
+						data: { payment: 'PHX7Q2M9K58T', status: 'returned' },
 					},
 					mode: 'async',
 				},
@@ -656,9 +661,9 @@ export const upiPayments: SystemInput = {
 			id: 'autopay',
 			name: 'Pay a subscription',
 			description:
-				'Once a month, a subscription set up with UPI AutoPay is paid without anyone doing anything. NPCI asks the bank for the money, and the app tells its owner it’s done.',
+				'Once a month, a subscription set up with UPI AutoPay is paid without anyone doing anything. The service asks for the money through its bank, NPCI passes the request to the payer’s bank, and the app tells its owner it’s done.',
 			rps: 200,
-			person: 'NPCI',
+			person: 'the music service',
 			scenario: 'autopay-peak',
 			story: 'On the 5th of every month, Ananya’s ₹199 music subscription is paid by UPI AutoPay. She set it up once, with her PIN.',
 			hops: [
@@ -667,7 +672,7 @@ export const upiPayments: SystemInput = {
 					to: 'payer-bank',
 					label: 'Take ₹199 for the subscription',
 					example: {
-						says: 'NPCI asks Ananya’s bank for this month’s ₹199. No PIN this time: she agreed to it when she set it up.',
+						says: 'NPCI passes the music service’s request for this month’s ₹199 to Ananya’s bank. No PIN this time: she agreed to it when she set it up.',
 						data: {
 							subscription: 'music, ₹199 a month',
 							account: '•••• 4417',
@@ -719,7 +724,7 @@ export const upiPayments: SystemInput = {
 			id: 'month-start',
 			name: 'First of the month',
 			description:
-				'Salaries arrive and bills are paid. Three times as many people check their balance, and it builds up slowly through the morning.',
+				'Salaries arrive and bills are paid. Four and a half times as many balance checks, building up slowly through the morning.',
 			traffic: 1.5,
 			journeyTraffic: { 'check-balance': 3 },
 		},
@@ -736,7 +741,7 @@ export const upiPayments: SystemInput = {
 			id: 'status-storm',
 			name: 'Status-check storm',
 			description:
-				'An app update has a bug: it asks about every pending payment every second, instead of waiting about a minute. NPCI’s switch is flooded, and payments fail in every app. Something like this took UPI down in April 2025. The real fix is in the app: wait longer, and ask fewer times.',
+				'Some partner banks ask about every pending payment again and again. NPCI’s switch is flooded, and payments fail in every app. NPCI said this took UPI down in April 2025. The fix: wait longer, and ask fewer times.',
 			traffic: 1,
 			journeyTraffic: { 'check-status': 200 },
 		},
@@ -744,7 +749,7 @@ export const upiPayments: SystemInput = {
 			id: 'autopay-peak',
 			name: 'AutoPay at peak time',
 			description:
-				'How it was before NPCI’s 2025 rule: the morning’s monthly AutoPay payments all run in the busiest hours, on top of everyone paying in shops. Now they run in quieter hours.',
+				'How it was before NPCI’s 2025 rule: monthly AutoPay payments all run in the busiest hours, on top of everyone paying in shops. Now they run in quieter hours.',
 			traffic: 1,
 			journeyTraffic: { autopay: 200 },
 		},

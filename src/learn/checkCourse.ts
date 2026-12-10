@@ -128,6 +128,7 @@ function journeysIn(spec: FactSpec): string[] {
 	if (typeof spec === 'string') return [];
 	if ('wait' in spec) return [spec.wait];
 	if ('succeed' in spec) return [spec.succeed];
+	if ('degraded' in spec) return [spec.degraded];
 	if ('rate' in spec) return [spec.rate];
 	return [];
 }

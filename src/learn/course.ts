@@ -38,7 +38,10 @@ export type FactSpec =
 	| { retries: string }
 	/** Another journey's wait or success, beside this one's. */
 	| { wait: string; label: string }
-	| { succeed: string; label: string }
+	/** `hint` says what the share means, when “fail” would mislead: “none yet: all pending”. */
+	| { succeed: string; label: string; hint?: string }
+	/** Another journey’s share that worked without an optional part, with what that part was. */
+	| { degraded: string; label: string }
 	/** Another journey's requests a second. */
 	| { rate: string; label: string }
 	| { label: string; value: string; hint?: string };
@@ -217,9 +220,20 @@ function factsFor(
 						{
 							label: spec.label,
 							value: formatShare(state.success),
-							hint: feelOfShare(state.success),
+							hint: spec.hint ?? feelOfShare(state.success),
 						},
 					];
+		}
+		if ('degraded' in spec) {
+			const state = result.journeys[spec.degraded];
+			if (!state) return [];
+			return [
+				{
+					label: spec.label,
+					value: formatShare(state.degraded),
+					hint: 'worked, without it',
+				},
+			];
 		}
 		if ('retries' in spec) {
 			const state = result.components[spec.retries];

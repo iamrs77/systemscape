@@ -519,7 +519,7 @@ const sharedTerms: Term[] = [
 		id: 'pending',
 		term: 'Pending',
 		meaning:
-			'Not known yet. No answer came back in time, so the money may or may not have moved. The app asks later what happened, instead of paying again.',
+			'Not finished yet: waiting on an answer. In payments, it means no answer came back in time, so the money may or may not have moved, and the app asks later what happened instead of paying again.',
 		like: 'A posted letter you haven’t had a reply to: you ask if it arrived, you don’t post a second one.',
 		forms: ['pending'],
 	},

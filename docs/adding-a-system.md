@@ -1,6 +1,6 @@
 # Adding a system
 
-A system is one TypeScript file in `src/systems`, exporting a plain object. There's no code to write: the diagram, the lessons, the simulation and the panels all come from the data. `src/systems/upiPayments.ts` is a complete example (the ride-hailing and video streaming designs are in `src/systems/rideHailing/core.ts` and `src/systems/videoStreaming/core.ts`, each with a hand-written course beside it, joined by `withCourse`), and `src/systems/stockroom.ts` is one drawn from a real codebase (`basis: 'real'`).
+A system is one TypeScript file in `src/systems`, exporting a plain object. There's no code to write: the diagram, the lessons, the simulation and the panels all come from the data. `src/systems/stockroom.ts` is a complete example, drawn from a real codebase (`basis: 'real'`). The ride-hailing, video streaming and UPI designs are in `core.ts` in `src/systems/rideHailing/`, `src/systems/videoStreaming/` and `src/systems/upiPayments/`, each with a hand-written course beside it, joined by `withCourse`.
 
 ## 1. Describe it
 
